@@ -192,7 +192,8 @@ function mpUpdate(dt) {
     }
   }
 
-  // move ourselves
+  // move ourselves (and turn to face the way we go)
+  const px = me.x, py = me.y;
   if (me.alive && fx.dash) { dashStep(fx.dash, me, sk, dt, WW, WH, null); if (fx.dash.t <= 0) fx.dash = null; }
   else if (me.alive && fx.leap) { leapStep(fx.leap, me, dt); if (fx.leap.t <= 0) fx.leap = null; }
   else if (me.alive && !(fx.hib > 0)) { // (a hibernating Bear can't move)
@@ -200,6 +201,7 @@ function mpUpdate(dt) {
     me.x = clamp(me.x + m.x * PLAYER.speed * dt, PLAYER.radius, WW - PLAYER.radius);
     me.y = clamp(me.y + m.y * PLAYER.speed * dt, PLAYER.radius, WH - PLAYER.radius);
   }
+  if (me.alive) updateFacing(me, px, py, dt);
   player.x = me.x; player.y = me.y;
   if (fx.hib > 0) firing = false; // or shoot
 
@@ -231,8 +233,9 @@ function mpUpdate(dt) {
 
   // smooth other players towards their reported positions
   for (const o of mp.others.values()) {
-    const k = Math.min(1, dt * 12);
+    const k = Math.min(1, dt * 12), ox = o.x, oy = o.y;
     o.x += (o.tx - o.x) * k;
     o.y += (o.ty - o.y) * k;
+    updateFacing(o, ox, oy, dt);
   }
 }

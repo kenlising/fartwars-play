@@ -13,10 +13,12 @@ function createPlayer() {
     noGasCd: 0,                          // stops "OUT OF GAS" spamming every frame
     skillCd: 0,                          // seconds until the animal's skill is ready (skills.js)
     fx: newFx(),                         // the skill's timers and moves (skills.js)
+    facing: Math.PI / 2,                 // the way the animal faces (it turns to where it walks)
   };
 }
 
 function updatePlayer(dt) {
+  const px = player.x, py = player.y;
   // animal skill (skills-classic.js); while it rolls, charges, leaps or naps, it does the moving
   if (!updateSkillClassic(dt)) {
     // movement from keys or the left thumbstick (see input.js)
@@ -24,6 +26,7 @@ function updatePlayer(dt) {
     player.x = clamp(player.x + m.x * player.speed * dt, player.r, W - player.r);
     player.y = clamp(player.y + m.y * player.speed * dt, player.r, H - player.r);
   }
+  updateFacing(player, px, py, dt);
   updateTouchAim();
 
   // weapon switching with number keys
@@ -57,7 +60,7 @@ function drawPlayer() {
   const fx = player.fx, bits = fxBits(fx), look = fxLook(bits, fx.leap, true);
   drawCharacter({ x: player.x, y: player.y, aim: aimAngle(), gun: player.gun, animal: myAnimal,
                   flash: player.hurt > 0, r: player.r, spin: fxSpin(myAnimal, fx.dash, bits),
-                  alpha: look.alpha, lift: look.lift });
+                  alpha: look.alpha, lift: look.lift, facing: player.facing });
   drawFxAura(bits, player.x, player.y - look.lift);
 }
 

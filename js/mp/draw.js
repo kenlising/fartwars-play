@@ -52,7 +52,7 @@ function drawArena() {
 function drawMpPlayers() {
   const list = [...mp.others.values()];
   const meSnap = mp.snap.pl.find(p => p.id === mp.myId);
-  if (meSnap) list.push({ ...meSnap, x: mp.me.x, y: mp.me.y, a: mp.me.aim, al: mp.me.alive ? 1 : 0, isMe: true, g: player.gun });
+  if (meSnap) list.push({ ...meSnap, x: mp.me.x, y: mp.me.y, a: mp.me.aim, al: mp.me.alive ? 1 : 0, isMe: true, g: player.gun, facing: mp.me.facing });
   const blink = (performance.now() / 120 | 0) % 2;
 
   for (const p of list) {
@@ -64,7 +64,8 @@ function drawMpPlayers() {
     const look = fxLook(bits, p.isMe ? mp.me.fx.leap : null, p.isMe);
     drawCharacter({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal,
                     flash: p.isMe && player.hurt > 0, ring: p.isMe ? '#fff' : p.c,
-                    spin: fxSpin(animal, p.isMe ? mp.me.fx.dash : null, bits), alpha: look.alpha, lift: look.lift });
+                    spin: fxSpin(animal, p.isMe ? mp.me.fx.dash : null, bits), alpha: look.alpha, lift: look.lift,
+                    facing: p.facing });
     ctx.globalAlpha = 1;
     if (look.hideLabel) continue; // a sneaking Fox: no name or health bar to give it away
     drawFxAura(bits, p.x, p.y - look.lift);

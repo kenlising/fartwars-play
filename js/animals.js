@@ -1,9 +1,10 @@
 // Drawing the players: an animal face (see ANIMALS in config.js) holding a fart gun.
 // The face stays upright and its eyes look where the player aims; the gun points at the aim.
 //
-// drawCharacter({ x, y, aim, gun, animal, flash, ring, spin, alpha, lift })
+// drawCharacter({ x, y, aim, gun, animal, flash, ring, spin, alpha, lift, facing })
 //   animal: index into ANIMALS   flash: true while hurt (white flash)   spin: tumble angle (Pig roll)
 //   alpha: see-through (Fox sneak)   lift: height off the ground (Frog leap)
+//   facing: the way the animal walks (radians; its nose points that way, see updateFacing)
 //   ring:   outline colour, or null for none (multiplayer uses each player's colour,
 //           so two players who chose the same animal can still be told apart)
 
@@ -174,7 +175,7 @@ function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, ring = null, s
 }
 
 // A player in the game: gun behind, animal head on top.
-function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius, spin = 0, alpha = 1, lift = 0 }) {
+function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius, spin = 0, alpha = 1, lift = 0, facing = Math.PI / 2 }) {
   ctx.save();
   if (lift > 0) { // in the air (Frog leap): shadow on the ground, drawn higher and bigger
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
@@ -184,8 +185,28 @@ function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r =
   ctx.translate(x, y - lift);
   if (lift > 0) ctx.scale(1 + lift / 120, 1 + lift / 120);
   drawGun(GUNS[gun] || GUNS[0], aim);
-  drawAnimal(animal, r, aim, { flash, ring, spin });
+  // faces are drawn nose-down, so turn the head by how far `facing` is from straight down;
+  // the eyes still look where you aim
+  const turn = spin + facing - Math.PI / 2;
+  drawAnimal(animal, r, aim - turn, { flash, ring, spin: turn });
   ctx.restore();
+}
+
+// ---------- turning to face the way you walk ----------
+
+// Turns angle `cur` towards `target` the short way round, at up to `speed` radians a second.
+function turnToward(cur, target, dt, speed = 14) {
+  const d = Math.atan2(Math.sin(target - cur), Math.cos(target - cur));
+  const step = speed * dt;
+  return Math.abs(d) <= step ? target : cur + Math.sign(d) * step;
+}
+
+// Call after `body` moved from (px, py): it turns to face the way it went.
+// Standing still (or pushing against a wall) keeps the way it was facing.
+function updateFacing(body, px, py, dt) {
+  if (body.facing === undefined) body.facing = Math.PI / 2; // start facing down the screen
+  const dx = body.x - px, dy = body.y - py;
+  if (dt > 0 && Math.hypot(dx, dy) > 30 * dt) body.facing = turnToward(body.facing, Math.atan2(dy, dx), dt);
 }
 
 // ---------- the player's choice (kept on this device only) ----------
