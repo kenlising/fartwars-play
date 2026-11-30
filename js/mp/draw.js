@@ -9,7 +9,9 @@ function mpDraw() {
 
   if (mp.status === 'playing' && mp.snap) {
     ctx.save();
-    ctx.translate(-mp.camX + (Math.random() - 0.5) * shake, -mp.camY + (Math.random() - 0.5) * shake);
+    ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    ctx.scale(viewZoom(), viewZoom()); // closer on sideways phones (canvas.js)
+    ctx.translate(-mp.camX, -mp.camY);
     drawArena();
     drawFood();
     drawPickups();

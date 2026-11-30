@@ -24,6 +24,12 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+// Phones held sideways show the arena a bit closer (zoomed in), so your animal is easier
+// to see; buttons and the HUD stay the same size. viewW/viewH: how much of the arena fits.
+const viewZoom = () => (W > H && SCALE < 1 ? 1.3 : 1);
+const viewW = () => W / viewZoom();
+const viewH = () => H / viewZoom();
+
 // Call at the start of every frame so drawing happens in game units.
 function applyViewTransform() {
   ctx.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0);

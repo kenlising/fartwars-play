@@ -89,7 +89,7 @@ function onSnapshot(s) {
 }
 
 function onScreen(x, y) {
-  return x > mp.camX - 100 && x < mp.camX + W + 100 && y > mp.camY - 100 && y < mp.camY + H + 100;
+  return x > mp.camX - 100 && x < mp.camX + viewW() + 100 && y > mp.camY - 100 && y < mp.camY + viewH() + 100;
 }
 
 function onEvent(e) {

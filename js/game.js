@@ -12,8 +12,9 @@ let deadTimer = 0;   // short pause after dying so a stray tap doesn't instantly
 const cam = { x: 0, y: 0 };
 function updateCamera() {
   const WW = CLASSIC_WORLD.w, WH = CLASSIC_WORLD.h;
-  cam.x = WW <= W ? (WW - W) / 2 : clamp(player.x - W / 2, -30, WW - W + 30);
-  cam.y = WH <= H ? (WH - H) / 2 : clamp(player.y - H / 2, -30, WH - H + 30);
+  const vw = viewW(), vh = viewH(); // the part of the arena on screen (less when zoomed in)
+  cam.x = WW <= vw ? (WW - vw) / 2 : clamp(player.x - vw / 2, -30, WW - vw + 30);
+  cam.y = WH <= vh ? (WH - vh) / 2 : clamp(player.y - vh / 2, -30, WH - vh + 30);
 }
 
 function canStart() {

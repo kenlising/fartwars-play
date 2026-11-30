@@ -6,8 +6,8 @@ function drawFloor(ww, wh, camX, camY) {
   ctx.fillRect(0, 0, ww, wh);
   ctx.strokeStyle = '#23262e';
   ctx.lineWidth = 1;
-  const x0 = Math.max(0, Math.floor(camX / 50) * 50), x1 = Math.min(ww, camX + W + 50);
-  const y0 = Math.max(0, Math.floor(camY / 50) * 50), y1 = Math.min(wh, camY + H + 50);
+  const x0 = Math.max(0, Math.floor(camX / 50) * 50), x1 = Math.min(ww, camX + viewW() + 50);
+  const y0 = Math.max(0, Math.floor(camY / 50) * 50), y1 = Math.min(wh, camY + viewH() + 50);
   for (let x = x0; x <= x1; x += 50) { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); }
   for (let y = y0; y <= y1; y += 50) { ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); }
   ctx.strokeStyle = '#c9b04a';
@@ -22,6 +22,7 @@ function draw() {
   ctx.fillStyle = '#121318'; ctx.fillRect(0, 0, W, H); // outside the arena
   ctx.save();
   ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); // screen shake
+  ctx.scale(viewZoom(), viewZoom());          // closer on sideways phones (canvas.js)
   if (player) ctx.translate(-cam.x, -cam.y); // the camera follows you (game.js)
 
   drawFloor(CLASSIC_WORLD.w, CLASSIC_WORLD.h, cam.x, cam.y);

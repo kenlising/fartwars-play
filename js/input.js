@@ -188,7 +188,7 @@ function touchAim(px, py, targets, speed = 900) {
 function updateTouchAim() {
   const a = touchAim(player.x, player.y, enemies, GUNS[player.gun].speed);
   touch.firing = !!a;
-  if (a) { mouse.x = a.x - cam.x; mouse.y = a.y - cam.y; } // the mouse is in screen units
+  if (a) { mouse.x = (a.x - cam.x) * viewZoom(); mouse.y = (a.y - cam.y) * viewZoom(); } // the mouse is in screen units
 }
 
 // The two sticks (always shown on touch screens), and a marker on the auto-aim target.
@@ -196,9 +196,9 @@ function updateTouchAim() {
 function drawTouchControls(camX = 0, camY = 0) {
   if (!touchMode || (state !== 'play' && state !== 'mp')) return;
   if (touch.target) { // crosshair on whoever you're auto-aiming at
-    const x = touch.target.x - camX, y = touch.target.y - camY, t = performance.now() / 300;
+    const z = viewZoom(), x = (touch.target.x - camX) * z, y = (touch.target.y - camY) * z, t = performance.now() / 300;
     ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(x, y, 26, t, t + Math.PI * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 26 * z, t, t + Math.PI * 1.5); ctx.stroke();
   }
   for (const [s, c, isFire] of [[touch.move, moveStickPos(), false], [touch.aim, fireStickPos(), true]]) {
     const v = stickVector(s);

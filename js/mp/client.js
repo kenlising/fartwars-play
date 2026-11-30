@@ -169,7 +169,7 @@ function mpUpdate(dt) {
     tx = me.x + Math.cos(aim) * 300; ty = me.y + Math.sin(aim) * 300;
     firing = false;
   } else {
-    tx = mouse.x + mp.camX; ty = mouse.y + mp.camY;
+    tx = mouse.x / viewZoom() + mp.camX; ty = mouse.y / viewZoom() + mp.camY;
     aim = Math.atan2(ty - me.y, tx - me.x);
     firing = mouse.down || keys[' '];
   }
@@ -206,8 +206,9 @@ function mpUpdate(dt) {
   if (fx.hib > 0) firing = false; // or shoot
 
   // camera follows us (centred if the arena is smaller than the screen)
-  mp.camX = WW <= W ? (WW - W) / 2 : clamp(me.x - W / 2, -30, WW - W + 30);
-  mp.camY = WH <= H ? (WH - H) / 2 : clamp(me.y - H / 2, -30, WH - H + 30);
+  const vw = viewW(), vh = viewH(); // the part of the arena on screen (less when zoomed in)
+  mp.camX = WW <= vw ? (WW - vw) / 2 : clamp(me.x - vw / 2, -30, WW - vw + 30);
+  mp.camY = WH <= vh ? (WH - vh) / 2 : clamp(me.y - vh / 2, -30, WH - vh + 30);
 
   // tell the host (every frame if we are the host, otherwise ~20 times a second)
   const inp = { t: 'in', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, aim: Math.round(aim * 100) / 100,

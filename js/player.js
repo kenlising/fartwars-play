@@ -52,7 +52,7 @@ function damagePlayer(amount) {
 }
 
 // Where the mouse (or the fire stick's aim) points, in arena units (the mouse itself is in screen units).
-const mouseWorld = () => ({ x: mouse.x + cam.x, y: mouse.y + cam.y });
+const mouseWorld = () => ({ x: mouse.x / viewZoom() + cam.x, y: mouse.y / viewZoom() + cam.y });
 
 function aimAngle() {
   const m = mouseWorld();

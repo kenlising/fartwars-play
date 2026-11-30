@@ -31,8 +31,8 @@ function drawEnemyArrows() {
   const m = 26; // how far in from the screen edge
   let shown = 0;
   for (const e of enemies) {
-    const sx = e.x - cam.x, sy = e.y - cam.y;
-    if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue; // on screen
+    const z = viewZoom(), sx = (e.x - cam.x) * z, sy = (e.y - cam.y) * z; // where it is on screen
+    if (sx > -e.r * z && sx < W + e.r * z && sy > -e.r * z && sy < H + e.r * z) continue; // on screen
     // where the line from the screen's centre to the enemy crosses the edge
     const dx = sx - W / 2, dy = sy - H / 2;
     const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
