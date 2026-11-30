@@ -57,34 +57,22 @@ function drawMpPlayers() {
   for (const p of list) {
     if (!p.al) continue;
     ctx.globalAlpha = p.pr && blink ? 0.45 : 1; // spawn protection: flicker
-    const g = GUNS[p.g] || GUNS[0];
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.a || 0);
-    if (g.rocket) {
-      ctx.fillStyle = '#5a4a30'; ctx.fillRect(-6, -7, 40, 14);
-      ctx.fillStyle = g.color;   ctx.fillRect(30, -9, 8, 18);
-    } else {
-      ctx.fillStyle = '#555';    ctx.fillRect(4, -4, 22, 8);
-      ctx.fillStyle = g.color;   ctx.fillRect(22, -5, 6, 10);
-    }
-    ctx.fillStyle = p.isMe && player.hurt > 0 ? '#fff' : p.c;
-    ctx.beginPath(); ctx.arc(0, 0, PLAYER.radius, 0, Math.PI * 2); ctx.fill();
-    if (p.isMe) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); }
-    ctx.restore();
+    // your own animal comes from this device, so a change shows straight away
+    drawCharacter({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal: p.isMe ? myAnimal : p.an,
+                    flash: p.isMe && player.hurt > 0, ring: p.isMe ? '#fff' : p.c });
 
     // name and health above the player
     ctx.globalAlpha = 1;
     ctx.font = 'bold 12px system-ui';
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = '#000';
-    ctx.fillText(p.isMe ? 'You' : p.n, p.x + 1, p.y - 25);
+    ctx.fillText(p.isMe ? 'You' : p.n, p.x + 1, p.y - 35); // above the tallest ears
     ctx.fillStyle = p.isMe ? '#fff' : p.c;
-    ctx.fillText(p.isMe ? 'You' : p.n, p.x, p.y - 26);
+    ctx.fillText(p.isMe ? 'You' : p.n, p.x, p.y - 36);
     ctx.fillStyle = '#000a';
-    ctx.fillRect(p.x - 18, p.y - 24, 36, 4);
+    ctx.fillRect(p.x - 18, p.y - 34, 36, 4);
     ctx.fillStyle = p.hp > 30 ? '#2ecc71' : '#e74c3c';
-    ctx.fillRect(p.x - 18, p.y - 24, 36 * Math.max(0, p.hp) / PLAYER.maxHp, 4);
+    ctx.fillRect(p.x - 18, p.y - 34, 36 * Math.max(0, p.hp) / PLAYER.maxHp, 4);
   }
   ctx.globalAlpha = 1;
 }

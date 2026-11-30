@@ -21,7 +21,7 @@ The files are plain scripts that share globals, loaded in the order listed in
 | `css/style.css` | Full-screen canvas, no scrolling or zooming on phones |
 | `js/canvas.js` | Screen size and scaling (the game always sees at least 520×520 units) |
 | `js/input.js` | Keyboard, mouse, and the on-screen thumbsticks on phones |
-| `js/config.js` | **All the numbers to tweak**: guns, foods, enemies, waves, sounds, multiplayer rules |
+| `js/config.js` | **All the numbers to tweak**: guns, foods, animals, enemies, waves, sounds, multiplayer rules |
 | `js/effects.js` | Particles, screen shake, pop-up text |
 | `js/fart-synth.js` | Builds fart sounds from scratch |
 | `js/sounds.js` | Plays the recordings in `sounds/` plus the built farts; M mutes |
@@ -31,6 +31,8 @@ The files are plain scripts that share globals, loaded in the order listed in
 | `js/pickups.js` | Health packs and new guns that enemies drop |
 | `js/clouds.js` | Fart clouds and the damage they deal over time |
 | `js/food.js` | Gassy food that refills your gas gauge |
+| `js/animals.js` | Draws the 10 animals players can be, holding their gun |
+| `js/look.js` | The "Choose your animal" screen |
 | `js/game.js` | The game's states (menu, playing, dead, multiplayer) and the main update |
 | `js/render.js` | Draws the classic game each frame |
 | `js/ui.js` | Main menu, HUD, weapon slots and the gas gauge |
@@ -64,6 +66,7 @@ The files are plain scripts that share globals, loaded in the order listed in
 ## Common changes
 
 - **Balance** (damage, speed, gas cost, food value, match length, room size): `js/config.js`
+- **Animals**: colours are in `ANIMALS` in `js/config.js`; the shapes are in `js/animals.js`
 - **Sounds**: put the file in `sounds/` (no `#` in the name), then point to it in
   `SOUND_FILES` in `js/config.js`. Recordings not listed there are never published.
 
@@ -83,7 +86,7 @@ and take about two minutes. Publishing always commits with your private GitHub
 
 ## Privacy and security
 
-- The game stores only the player's chosen name and mute setting, on their own device.
+- The game stores only the player's chosen name, animal and mute setting, on their own device.
 - Multiplayer connects players' browsers directly, so the host can see each player's IP
   address and everyone can see the host's. The game warns about this in the multiplayer menu.
 - Data from other players is never trusted: it is checked and size-limited

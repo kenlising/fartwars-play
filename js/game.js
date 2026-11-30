@@ -1,5 +1,6 @@
 // Overall game flow: starting, waves, game over.
-// state is 'menu', 'play' or 'dead' (classic mode), or 'mpmenu' / 'mp' (multiplayer, see js/mp/).
+// state is 'menu', 'play' or 'dead' (classic mode), or 'mpmenu' / 'mp' (multiplayer, see js/mp/),
+// or 'look' (choosing an animal, see look.js).
 let state = 'menu';
 let wave = 0;
 let score = 0;
@@ -31,6 +32,8 @@ function spawnWave() {
 
 function update(dt) {
   if (state === 'mp') return mpUpdate(dt); // multiplayer has its own loop (js/mp/client.js)
+  // picking an animal in a room's lobby: go back to the room if the match starts or the connection drops
+  if (state === 'look' && lookReturn === 'mp' && !(mp.status === 'playing' && mp.snap && mp.snap.ph === 'lobby')) closeLook();
   updateEffects(dt);
   updateClouds(dt);
   deadTimer -= dt;

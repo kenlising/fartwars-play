@@ -22,12 +22,14 @@ function onClientData(conn, d) {
   if (d.t === 'hello') {
     if (mp.host.has(id)) return;
     if (mp.host.count() >= MULTIPLAYER.maxPlayers) { net.sendTo(id, { t: 'full' }); net.kick(id); return; }
-    mp.host.addPlayer(id, typeof d.name === 'string' ? d.name.slice(0, 64) : '');
+    mp.host.addPlayer(id, typeof d.name === 'string' ? d.name.slice(0, 64) : '', d.an);
     net.sendTo(id, { t: 'welcome', id });
   } else if (d.t === 'in') {
     mp.host.input(id, d); // host.js checks every field
   } else if (d.t === 'name') {
     if (typeof d.name === 'string') mp.host.rename(id, d.name.slice(0, 64));
+  } else if (d.t === 'look') {
+    mp.host.setAnimal(id, d.an); // host.js checks it is a real animal
   }
   // anything else is ignored
 }

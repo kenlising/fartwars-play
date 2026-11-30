@@ -36,6 +36,21 @@ const SOUND_FILES = {
   eat:     { file: 'sounds/nomnomnomnom.mp3', vol: 1.0, maxVoices: 1 },
 };
 
+// Animals players can choose to look like (drawn by js/animals.js).
+//   fur: main colour   dark/light: colours for ears, snout, patches and so on
+const ANIMALS = [
+  { id: 'pig',    name: 'Pig',   fur: '#f4a3b5', dark: '#e07b96', light: '#fbd0da' },
+  { id: 'skunk',  name: 'Skunk', fur: '#2e2e33', dark: '#18181b', light: '#f5f5f5' },
+  { id: 'cat',    name: 'Cat',   fur: '#f5a742', dark: '#d9822b', light: '#ffd9e0' },
+  { id: 'dog',    name: 'Dog',   fur: '#c98d4f', dark: '#7a4f2a', light: '#ecd2ad' },
+  { id: 'bear',   name: 'Bear',  fur: '#8d5a3b', dark: '#5e3a24', light: '#d4a77a' },
+  { id: 'frog',   name: 'Frog',  fur: '#6cc24a', dark: '#3f8f2c', light: '#c6ec9f' },
+  { id: 'panda',  name: 'Panda', fur: '#f2f2f2', dark: '#1e1e1e', light: '#ffffff' },
+  { id: 'fox',    name: 'Fox',   fur: '#e2642c', dark: '#3a2418', light: '#fff4e6' },
+  { id: 'bunny',  name: 'Bunny', fur: '#c9c3d6', dark: '#9d95b0', light: '#f7b6c8' },
+  { id: 'cow',    name: 'Cow',   fur: '#f5f5f0', dark: '#262626', light: '#f4a8b4' },
+];
+
 // Gassy food scattered around the map. Walk over it to refill your gas tank.
 //   gas: how much it refills   weight: how often it spawns compared to the others
 const FOODS = [

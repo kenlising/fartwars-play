@@ -10,7 +10,7 @@
 // Scoring: the killing blow = MULTIPLAYER.killPoints; everyone else who damaged
 // the victim since their last respawn = MULTIPLAYER.assistPoints each.
 //
-// Phases: 'lobby' (players gather and can rename; nobody can be hurt) -> 'play'
+// Phases: 'lobby' (players gather and can change name or animal; nobody can be hurt) -> 'play'
 // (the 5-minute match) -> 'end' (results) -> back to 'lobby'. In a private room the
 // host presses Start; in quick play a countdown starts once enough players are in.
 //
@@ -69,12 +69,14 @@ function createHost(out, opts = {}) {
     p.spawnSeq++;
   }
 
-  function addPlayer(id, name) {
+  const animalOf = v => (Number.isInteger(v) && v >= 0 && v < ANIMALS.length ? v : 0);
+
+  function addPlayer(id, name, animal) {
     if (S.players.has(id)) return S.players.get(id);
     const p = {
-      id, name: cleanName(name), color: freeColor(),
+      id, name: cleanName(name), color: freeColor(), animal: animalOf(animal),
       aim: 0, fire: false, score: 0, kills: 0, deaths: 0,
-      damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity,
+      damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
     };
     S.players.set(id, p);
     respawn(p);
@@ -93,6 +95,16 @@ function createHost(out, opts = {}) {
     if (!p || S.phase !== 'lobby' || now - p.renamedAt < 1000) return false;
     p.renamedAt = now;
     p.name = cleanName(name);
+    return true;
+  }
+
+  // Animal changes: only in the lobby, at most 4 a second per player.
+  function setAnimal(id, animal) {
+    const p = S.players.get(id);
+    const now = Date.now();
+    if (!p || S.phase !== 'lobby' || now - p.lookAt < 250) return false;
+    p.lookAt = now;
+    p.animal = animalOf(animal);
     return true;
   }
 
@@ -284,7 +296,7 @@ function createHost(out, opts = {}) {
       // successor: who takes over if the host leaves (the longest-connected other player)
       nx: [...S.players.keys()].find(id => id !== 'host') || '',
       pl: [...S.players.values()].map(p => ({
-        id: p.id, n: p.name, c: p.color,
+        id: p.id, n: p.name, c: p.color, an: p.animal,
         x: r1(p.x), y: r1(p.y), a: Math.round(p.aim * 100) / 100,
         hp: Math.max(0, Math.round(p.hp)), gas: Math.round(p.gas), g: p.gun,
         o: p.owned.map(Number), al: p.alive ? 1 : 0, rt: r1(p.respawnT), pr: p.protect > 0 ? 1 : 0,
@@ -331,7 +343,7 @@ function createHost(out, opts = {}) {
   }
 
   return {
-    addPlayer, removePlayer, input, tick, rename, startMatch,
+    addPlayer, removePlayer, input, tick, rename, setAnimal, startMatch,
     count: () => S.players.size,
     has: id => S.players.has(id),
     state: S, // for tests

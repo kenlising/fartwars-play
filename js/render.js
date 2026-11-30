@@ -10,6 +10,7 @@ function drawBackground() {
 
 function draw() {
   if (state === 'mp' || state === 'mpmenu') return mpDraw(); // multiplayer draws its own screens (js/mp/client.js)
+  if (state === 'look') return drawLook(); // choosing an animal (look.js)
   applyViewTransform(); // draw in game units, scaled for the screen
   ctx.save();
   ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); // screen shake

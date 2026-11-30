@@ -28,12 +28,12 @@ function drawUI() {
 
 function menuLayout() {
   const w = Math.min(340, W - 40), h = 58, x = W / 2 - w / 2;
-  const top = Math.max(150, H / 2 - 90);
+  const top = Math.max(140, H / 2 - 100);
   return {
     classic: { x, y: top, w, h },
     multi: { x, y: top + h + 16, w, h },
-    name: { x, y: top + 2 * (h + 16), w, h: 30 },
-    textY: top + 2 * (h + 16) + 50,
+    ...youButtons(x, top + 2 * (h + 16), w),
+    textY: top + 2 * (h + 16) + 58,
   };
 }
 
@@ -42,7 +42,29 @@ function menuTap(x, y) {
   if (inside(x, y, L.classic)) start();
   else if (inside(x, y, L.multi)) openMultiplayer();
   else if (inside(x, y, L.name)) changeName();
+  else if (inside(x, y, L.look)) openLook('menu');
   else if (inside(x, y, soundRect())) sfx.toggleMute();
+}
+
+// The "your animal | your name" pair of buttons (main menu and multiplayer menu).
+function youButtons(x, y, w) {
+  const half = (w - 10) / 2;
+  return { look: { x, y, w: half, h: 42 }, name: { x: x + half + 10, y, w: half, h: 42 } };
+}
+
+function drawYouButtons(L) {
+  for (const r of [L.look, L.name]) {
+    ctx.fillStyle = '#1e2027'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+  }
+  ctx.save();
+  ctx.translate(L.look.x + 24, L.look.y + L.look.h / 2 + 3);
+  drawAnimal(myAnimal, 11);
+  ctx.restore();
+  ctx.fillStyle = '#eee'; ctx.font = '15px system-ui'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillText(`${ANIMALS[myAnimal].name} 🐾`, L.look.x + 44, L.look.y + L.look.h / 2, L.look.w - 50);
+  ctx.textAlign = 'center';
+  ctx.fillText(`${playerName} ✏️`, L.name.x + L.name.w / 2, L.name.y + L.name.h / 2, L.name.w - 12);
 }
 
 function drawMenuButton(r, title, sub, color) {
@@ -71,8 +93,8 @@ function drawMenu() {
   drawMenuButton(L.multi, insideClaude ? 'Multiplayer ↗' : pendingCode ? `Join room ${pendingCode}` : 'Multiplayer',
     `${MULTIPLAYER.matchSeconds / 60}-min battle royale · up to ${MULTIPLAYER.maxPlayers} players`, '#9be06a');
 
-  ctx.font = '15px system-ui'; ctx.fillStyle = '#ccc'; ctx.textBaseline = 'middle';
-  ctx.fillText(`You are: ${playerName}  ✏️`, W / 2, L.name.y + L.name.h / 2);
+  drawYouButtons(L);
+  ctx.textAlign = 'center';
 
   const lines = (touchMode
     ? ['Left thumb: move · Right thumb: aim & fart', 'Tap a gun to switch · Tap 🔊 to mute']

@@ -19,7 +19,7 @@ function checkSnapshot(s) {
     nx: chk.id(s.nx),
     tl: chk.num(s.tl, 0, 3600), et: chk.num(s.et, 0, 600), lt: chk.num(s.lt, -1, 600, -1),
     pl: chk.list(s.pl, MULTIPLAYER.maxPlayers + 2).filter(p => p && typeof p === 'object' && typeof p.id === 'string').map(p => ({
-      id: chk.id(p.id), n: cleanPlayerName(p.n) || 'Farter', c: chk.color(p.c),
+      id: chk.id(p.id), n: cleanPlayerName(p.n) || 'Farter', c: chk.color(p.c), an: chk.int(p.an, 0, ANIMALS.length - 1),
       x: WX(p.x), y: WY(p.y), a: chk.num(p.a, -7, 7),
       hp: chk.num(p.hp, 0, PLAYER.maxHp), gas: chk.num(p.gas, 0, PLAYER.maxGas), g: GUN(p.g),
       o: GUNS.map((g, i) => i === 0 || !!(Array.isArray(p.o) && p.o[i])),

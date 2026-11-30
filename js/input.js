@@ -29,6 +29,7 @@ cv.addEventListener('pointerdown', e => {
   // menus and buttons first
   if (state === 'menu') { menuTap(p.x, p.y); return; }
   if (state === 'mpmenu') { mpMenuTap(p.x, p.y); return; }
+  if (state === 'look') { lookTap(p.x, p.y); return; }
   if (state === 'dead') { if (canStart()) state = 'menu'; return; }
   if (state === 'mp' && mpTap(p.x, p.y)) return;
   if (state === 'play' && hudTap(p.x, p.y)) return;

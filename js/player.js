@@ -46,22 +46,9 @@ function aimAngle() {
 }
 
 function drawPlayer() {
-  const g = GUNS[player.gun];
-  ctx.save();
-  ctx.translate(player.x, player.y);
-  ctx.rotate(aimAngle());
-  // gun: the Fartzooka is a fat tube, the others a barrel with a coloured nozzle
-  if (g.rocket) {
-    ctx.fillStyle = '#5a4a30'; ctx.fillRect(-6, -7, 40, 14);
-    ctx.fillStyle = g.color;   ctx.fillRect(30, -9, 8, 18);
-  } else {
-    ctx.fillStyle = '#555';    ctx.fillRect(4, -4, 22, 8);
-    ctx.fillStyle = g.color;   ctx.fillRect(22, -5, 6, 10);
-  }
-  // body
-  ctx.fillStyle = player.hurt > 0 ? '#fff' : '#4fc3f7';
-  ctx.beginPath(); ctx.arc(0, 0, player.r, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // your chosen animal holding the current gun (see animals.js)
+  drawCharacter({ x: player.x, y: player.y, aim: aimAngle(), gun: player.gun, animal: myAnimal,
+                  flash: player.hurt > 0, r: player.r });
 }
 
 function clamp(v, min, max) {

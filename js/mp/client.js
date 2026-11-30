@@ -80,12 +80,12 @@ function mpStart(mode) {
   mp.status = 'connecting';
   mp.statusText = 'Connecting…';
 
-  net.join(mode, { t: 'hello', name: playerName }, {
+  net.join(mode, { t: 'hello', name: playerName, an: myAnimal }, {
     status: text => { mp.statusText = text; },
     hosting: where => {
       mp.host = createHost(hostOut, { quick: where.quick });
       mp.myId = 'host';
-      mp.host.addPlayer('host', playerName);
+      mp.host.addPlayer('host', playerName, myAnimal);
       mp.status = 'playing';
       hostClock.start();
       if (!where.quick) mp.mode = { type: 'join', code: where.code }; // so we can come back to it

@@ -20,8 +20,8 @@ function mpMenuLayout() {
     create: { x, y: top + (h + gap), w, h },
     join: { x, y: top + 2 * (h + gap), w, h },
     back: { x, y: top + 3 * (h + gap), w, h: 40 },
-    name: { x, y: top + 3 * (h + gap) + 52, w, h: 30 },
-    textY: top + 3 * (h + gap) + 96,
+    ...youButtons(x, top + 3 * (h + gap) + 52, w),
+    textY: top + 3 * (h + gap) + 108,
   };
 }
 
@@ -42,8 +42,8 @@ function drawMpMenu() {
   ctx.fillStyle = '#ccc'; ctx.font = 'bold 16px system-ui'; ctx.textBaseline = 'middle';
   ctx.fillText('Back', W / 2, L.back.y + L.back.h / 2);
 
-  ctx.font = '15px system-ui'; ctx.fillStyle = '#ccc';
-  ctx.fillText(`You are: ${playerName}  ✏️`, W / 2, L.name.y + L.name.h / 2);
+  drawYouButtons(L);
+  ctx.textAlign = 'center';
 
   const lines = [
     'Online play connects you directly to the other players,',
@@ -70,10 +70,20 @@ function mpMenuTap(x, y) {
   }
   else if (inside(x, y, L.back)) state = 'menu';
   else if (inside(x, y, L.name)) changeName();
+  else if (inside(x, y, L.look)) openLook('mpmenu');
   else if (inside(x, y, soundRect())) sfx.toggleMute();
 }
 
 // ---------- the room lobby ----------
+
+// Pick an animal from the lobby; the host hears about it when the picker closes.
+function changeAnimalInLobby() {
+  openLook('mp', an => {
+    if (mp.status !== 'playing') return;
+    if (mp.host) mp.host.setAnimal(mp.myId, an);
+    else net.send({ t: 'look', an });
+  });
+}
 
 function lobbyLayout() {
   const s = mp.snap;
@@ -83,12 +93,15 @@ function lobbyLayout() {
   const btnY = y + 74 + listH + 8;
   const room = net.where && !net.where.quick;
   const half = (w - 30) / 2;
+  const inviteY = btnY + 50, startY = inviteY + (room ? 50 : 0);
+  const showStart = room && mp.host;
   return {
-    panel: { x, y, w, h: btnY - y + (room && mp.host ? 104 : 58) },
+    panel: { x, y, w, h: (showStart ? startY + 54 : startY + 8) - y },
     listY: y + 74,
-    name: { x: x + 10, y: btnY, w: room ? half : w - 20, h: 40 },
-    invite: room ? { x: x + 20 + half, y: btnY, w: half, h: 40 } : null,
-    start: room && mp.host ? { x: x + 10, y: btnY + 50, w: w - 20, h: 44 } : null,
+    look: { x: x + 10, y: btnY, w: half, h: 40 },
+    name: { x: x + 20 + half, y: btnY, w: half, h: 40 },
+    invite: room ? { x: x + 10, y: inviteY, w: w - 20, h: 40 } : null,
+    start: showStart ? { x: x + 10, y: startY, w: w - 20, h: 44 } : null,
   };
 }
 
@@ -122,8 +135,10 @@ function drawLobby() {
   ctx.font = '15px system-ui'; ctx.textAlign = 'left';
   s.pl.forEach((p, i) => {
     const yy = L.listY + i * 22;
-    ctx.fillStyle = p.c;
-    ctx.beginPath(); ctx.arc(P.x + 22, yy + 9, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(P.x + 22, yy + 11);
+    drawAnimal(p.id === mp.myId ? myAnimal : p.an, 7, Math.PI / 2, { ring: p.c });
+    ctx.restore();
     ctx.fillStyle = p.id === mp.myId ? '#fff' : '#ddd';
     const tags = (p.id === mp.myId ? ' (you)' : '') + (p.id === 'host' ? '  👑 host' : '');
     ctx.fillText(p.n + tags, P.x + 36, yy, P.w - 50);
@@ -131,6 +146,7 @@ function drawLobby() {
   ctx.textAlign = 'right'; ctx.fillStyle = '#999'; ctx.font = '13px system-ui';
   ctx.fillText(`${s.pl.length}/${MULTIPLAYER.maxPlayers}`, P.x + P.w - 12, L.listY - 20);
 
+  drawButton(L.look, `🐾 ${ANIMALS[myAnimal].name}: change`, '#d4dc5a');
   drawButton(L.name, '✏️ Change name', '#d4dc5a');
   if (L.invite) drawButton(L.invite, '🔗 Copy invite link', '#9be06a');
   if (L.start) drawButton(L.start, enough ? '▶ Start match' : `Need ${MULTIPLAYER.minPlayersToStart}+ players to start`, '#c9b04a', enough);
@@ -145,6 +161,7 @@ function mpTap(x, y) {
   if (mp.snap.ph === 'lobby') {
     const L = lobbyLayout();
     if (inside(x, y, L.name)) { changeNameInLobby(); return true; }
+    if (inside(x, y, L.look)) { changeAnimalInLobby(); return true; }
     if (L.invite && inside(x, y, L.invite)) { copyInvite(net.where.code); return true; }
     if (L.start && inside(x, y, L.start)) { if (!mp.host.startMatch()) showToast(`Need ${MULTIPLAYER.minPlayersToStart}+ players to start`); return true; }
   }
