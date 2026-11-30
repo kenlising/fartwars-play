@@ -266,6 +266,15 @@ const sfx = (() => {
       // the recorded Fartzooka fart is still playing from the launch, so only add a synth fart without it
       if (!samples.zooka) fart({ dur: 1.3, pitch: 58, end: 36, wet: 0.55, sputter: 0.6, jitter: 0.3, cutoff: 650, vol: 0.6, body: 9, delay: 0.04 });
     },
+    skill(kind) { // an animal's special move: the recorded farts if there are any
+      if (!ok('skill', 0.2)) return;
+      if (kind === 'stink') {
+        hiss({ dur: 0.9, vol: 0.3, from: 3000, to: 300, type: 'bandpass' });
+        if (!playSample('zooka')) fart({ dur: 1.4, pitch: 70, end: 40, wet: 0.6, sputter: 0.5, jitter: 0.3, cutoff: 700, vol: 0.6, body: 9 });
+      } else {
+        if (!playSample('shotgun')) fart({ dur: 0.5, pitch: 120, end: 70, wet: 0.3, sputter: 0.3, cutoff: 900, vol: 0.45 });
+      }
+    },
     hit() {
       if (!ok('hit', 0.05)) return;
       tone({ type: 'triangle', from: 420, to: 250, dur: 0.05, vol: 0.08 });

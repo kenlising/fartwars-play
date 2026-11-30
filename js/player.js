@@ -11,14 +11,19 @@ function createPlayer() {
     owned: GUNS.map((g, i) => i === 0),  // start with the Fart Pistol only
     hurt: 0,                             // seconds of white "got hit" flash left
     noGasCd: 0,                          // stops "OUT OF GAS" spamming every frame
+    skillCd: 0,                          // seconds until the animal's skill is ready (skills.js)
+    roll: null,                          // the Pig's roll while it's happening
   };
 }
 
 function updatePlayer(dt) {
-  // movement from keys or the left thumbstick (see input.js)
-  const m = moveInput();
-  player.x = clamp(player.x + m.x * player.speed * dt, player.r, W - player.r);
-  player.y = clamp(player.y + m.y * player.speed * dt, player.r, H - player.r);
+  // animal skill; while the Pig rolls, the roll does the moving
+  if (!updateSkillClassic(dt)) {
+    // movement from keys or the left thumbstick (see input.js)
+    const m = moveInput();
+    player.x = clamp(player.x + m.x * player.speed * dt, player.r, W - player.r);
+    player.y = clamp(player.y + m.y * player.speed * dt, player.r, H - player.r);
+  }
   updateTouchAim();
 
   // weapon switching with number keys
@@ -48,7 +53,7 @@ function aimAngle() {
 function drawPlayer() {
   // your chosen animal holding the current gun (see animals.js)
   drawCharacter({ x: player.x, y: player.y, aim: aimAngle(), gun: player.gun, animal: myAnimal,
-                  flash: player.hurt > 0, r: player.r });
+                  flash: player.hurt > 0, r: player.r, spin: rollSpin(player.roll, mySkill()) });
 }
 
 function clamp(v, min, max) {

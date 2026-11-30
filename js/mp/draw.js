@@ -59,7 +59,8 @@ function drawMpPlayers() {
     ctx.globalAlpha = p.pr && blink ? 0.45 : 1; // spawn protection: flicker
     // your own animal comes from this device, so a change shows straight away
     drawCharacter({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal: p.isMe ? myAnimal : p.an,
-                    flash: p.isMe && player.hurt > 0, ring: p.isMe ? '#fff' : p.c });
+                    flash: p.isMe && player.hurt > 0, ring: p.isMe ? '#fff' : p.c,
+                    spin: p.isMe ? rollSpin(mp.me.roll, mySkill()) : (p.rl ? performance.now() / 20 : 0) });
 
     // name and health above the player
     ctx.globalAlpha = 1;
@@ -112,6 +113,7 @@ function drawMpHud() {
   }
   drawWeaponSlots();
   drawGasGauge();
+  drawSkillButton(player.skillCd);
   drawTouchControls();
 
   if (s.ph === 'lobby') return drawLobby();

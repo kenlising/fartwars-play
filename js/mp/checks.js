@@ -23,7 +23,7 @@ function checkSnapshot(s) {
       x: WX(p.x), y: WY(p.y), a: chk.num(p.a, -7, 7),
       hp: chk.num(p.hp, 0, PLAYER.maxHp), gas: chk.num(p.gas, 0, PLAYER.maxGas), g: GUN(p.g),
       o: GUNS.map((g, i) => i === 0 || !!(Array.isArray(p.o) && p.o[i])),
-      al: p.al ? 1 : 0, rt: chk.num(p.rt, 0, 60), pr: p.pr ? 1 : 0,
+      al: p.al ? 1 : 0, rt: chk.num(p.rt, 0, 60), pr: p.pr ? 1 : 0, rl: p.rl ? 1 : 0, sc: chk.num(p.sc, 0, 600),
       s: chk.num(p.s, 0, 1e6), k: chk.int(p.k, 0, 1e6), d: chk.int(p.d, 0, 1e6), sq: chk.int(p.sq, 0, 1e9),
     })),
     fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),

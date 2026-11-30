@@ -68,6 +68,7 @@ function onSnapshot(s) {
       }
       if (p.al && me.alive && p.hp < me.hp && s.ph === 'play') { player.hurt = 0.2; addShake(8); sfx.hurt(); }
       me.alive = !!p.al; me.hp = p.hp;
+      if (p.sc > player.skillCd + 1) player.skillCd = p.sc; // the host says our skill isn't ready yet
       player.hp = p.hp; player.gas = p.gas;
       player.owned = p.o;
       if (!player.owned[player.gun]) player.gun = 0;
@@ -145,6 +146,15 @@ function onEvent(e) {
       if (victim === mp.myId) { mp.killedBy = nameOf(killer); sfx.death(); }
       if (killer === mp.myId) addFloater(mp.me.x, mp.me.y - 34, `Farted out ${nameOf(victim)}! +${MULTIPLAYER.killPoints}`, '#ffe082');
       else if (assists.includes(mp.myId)) addFloater(mp.me.x, mp.me.y - 34, `Assist! +${MULTIPLAYER.assistPoints}`, '#c8e65a');
+      break;
+    }
+    case 'skill': { // an animal skill going off (the host has checked it)
+      const kind = e.s === 'stink' ? 'stink' : 'roll';
+      const dur = chk.num(e.dur, 0, 20), dps = chk.num(e.dps, 0, 500);
+      for (const [x, y, r] of checkPuffs(e.puffs)) spawnCloud(x, y, r, { duration: dur, dps }, false);
+      if (clouds.length > 400) clouds.splice(0, clouds.length - 400);
+      const x = WX(e.x), y = WY(e.y);
+      if (mine || onScreen(x, y)) { skillEffects(kind, x, y); sfx.skill(kind); }
       break;
     }
     case 'eat': {

@@ -20,7 +20,7 @@ function lookLayout() {
   const cols = W >= H ? 5 : 2; // phones held upright get 2 big columns
   const rows = Math.ceil(ANIMALS.length / cols);
   const gap = 10;
-  const size = Math.min(150, (W - 40 - gap * (cols - 1)) / cols, (H - 230 - gap * (rows - 1)) / rows);
+  const size = Math.min(150, (W - 40 - gap * (cols - 1)) / cols, (H - 260 - gap * (rows - 1)) / rows);
   const gridW = cols * size + (cols - 1) * gap;
   const x0 = W / 2 - gridW / 2;
   const y0 = Math.max(90, H / 2 - (rows * (size + gap) + 70) / 2);
@@ -28,7 +28,7 @@ function lookLayout() {
     x: x0 + (i % cols) * (size + gap), y: y0 + Math.floor(i / cols) * (size + gap), w: size, h: size,
   }));
   const bottom = y0 + rows * (size + gap);
-  return { cards, size, y0, done: { x: W / 2 - 100, y: bottom + 10, w: 200, h: 46 } };
+  return { cards, size, y0, skillY: bottom + 4, done: { x: W / 2 - 100, y: bottom + 40, w: 200, h: 46 } };
 }
 
 function drawLook() {
@@ -58,6 +58,13 @@ function drawLook() {
     ctx.textBaseline = 'bottom';
     ctx.fillText(ANIMALS[i].name, c.x + c.w / 2, c.y + c.h - 4, c.w - 6);
   });
+
+  // what the chosen animal's skill does
+  const sk = ANIMALS[myAnimal].skill;
+  ctx.textBaseline = 'top'; ctx.font = '15px system-ui';
+  ctx.fillStyle = sk ? '#c8e65a' : '#888';
+  ctx.fillText(sk ? `Skill: ${sk.name}. ${sk.desc} (every ${sk.cooldown}s)` : 'No special skill yet',
+               W / 2, L.skillY, W - 20);
 
   ctx.fillStyle = '#d4dc5a'; ctx.fillRect(L.done.x, L.done.y, L.done.w, L.done.h);
   ctx.fillStyle = '#111'; ctx.font = 'bold 18px system-ui'; ctx.textBaseline = 'middle';

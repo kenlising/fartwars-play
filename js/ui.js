@@ -13,6 +13,7 @@ function drawUI() {
   ctx.fillText(`Wave ${wave}   Score ${score}`, 20, 48);
   drawWeaponSlots();
   drawGasGauge();
+  drawSkillButton(player.skillCd);
   drawTouchControls();
 
   if (state === 'play' && enemies.length === 0 && wave > 0) {
@@ -128,6 +129,7 @@ function inside(x, y, r) {
 
 // Handles a tap on the HUD. Returns true if the tap was used (so it doesn't also start a thumbstick).
 function hudTap(x, y) {
+  if (skillTap(x, y)) return true;
   if (inside(x, y, soundRect())) { sfx.toggleMute(); return true; }
   for (let i = 0; i < GUNS.length; i++) {
     if (inside(x, y, slotRect(i))) {

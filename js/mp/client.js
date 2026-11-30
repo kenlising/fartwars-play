@@ -76,7 +76,9 @@ function mpStart(mode) {
   mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false;
   mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0 };
   player = { x: mp.me.x, y: mp.me.y, r: PLAYER.radius, hp: PLAYER.maxHp, gas: PLAYER.maxGas, gun: 0,
-             owned: GUNS.map((g, i) => i === 0), cd: 0, hurt: 0, noGasCd: 0 };
+             owned: GUNS.map((g, i) => i === 0), cd: 0, hurt: 0, noGasCd: 0, skillCd: 0 };
+  mp.skillSeq = 0; // how many times we've used our skill (sent to the host with our controls)
+  skillPressed = false;
   mp.status = 'connecting';
   mp.statusText = 'Connecting…';
 
@@ -143,6 +145,7 @@ function mpUpdate(dt) {
   updateClouds(dt);
   player.hurt -= dt;
   player.noGasCd -= dt;
+  player.skillCd -= dt;
   for (const f of mp.feed) f.t -= dt;
   mp.feed = mp.feed.filter(f => f.t > 0);
   if (mp.toast && (mp.toast.t -= dt) <= 0) mp.toast = null;
@@ -152,8 +155,22 @@ function mpUpdate(dt) {
   const me = mp.me;
   const WW = MULTIPLAYER.world.w, WH = MULTIPLAYER.world.h;
 
+  // animal skill: tell the host (it checks the cooldown and makes the clouds);
+  // the Pig's roll moves us straight away so it feels instant
+  const sk = mySkill();
+  if (takeSkillPress() && sk && me.alive) {
+    if (player.skillCd > 0) skillNotReady(me.x, me.y, player.skillCd);
+    else {
+      player.skillCd = sk.cooldown;
+      mp.skillSeq++;
+      if (sk.kind === 'roll') me.roll = startRoll(sk, me.aim || 0);
+    }
+  }
+  if (me.roll && (!me.alive || me.roll.t <= 0)) me.roll = null;
+
   // move ourselves
-  if (me.alive) {
+  if (me.alive && me.roll) rollStep(me.roll, me, sk, dt, WW, WH, null);
+  else if (me.alive) {
     const m = moveInput();
     me.x = clamp(me.x + m.x * PLAYER.speed * dt, PLAYER.radius, WW - PLAYER.radius);
     me.y = clamp(me.y + m.y * PLAYER.speed * dt, PLAYER.radius, WH - PLAYER.radius);
@@ -182,7 +199,7 @@ function mpUpdate(dt) {
 
   // tell the host (every frame if we are the host, otherwise ~20 times a second)
   const inp = { t: 'in', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, aim: Math.round(aim * 100) / 100,
-                fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq };
+                fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq, sk: mp.skillSeq };
   if (mp.host) mp.host.input(mp.myId, inp);
   else {
     mp.sendT -= dt;

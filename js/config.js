@@ -38,9 +38,21 @@ const SOUND_FILES = {
 
 // Animals players can choose to look like (drawn by js/animals.js).
 //   fur: main colour   dark/light: colours for ears, snout, patches and so on
+//   skill: the animal's special move (E / Shift / right-click, or the skill button on phones).
+//     Handled by js/skills.js (and js/mp/host.js in multiplayer).
+//     cooldown: seconds before it can be used again
+//     roll:  dash in the direction you're moving (or aiming) for `dur` seconds at `speed`,
+//            dropping a fart puff of size `radius` every `every` seconds
+//     stink: a big cloud around yourself (count/reach/radius work like the guns' clouds)
+//     cloud duration: seconds it lingers   dps: damage per second to anyone else inside
 const ANIMALS = [
-  { id: 'pig',    name: 'Pig',   fur: '#f4a3b5', dark: '#e07b96', light: '#fbd0da' },
-  { id: 'skunk',  name: 'Skunk', fur: '#2e2e33', dark: '#18181b', light: '#f5f5f5' },
+  { id: 'pig',    name: 'Pig',   fur: '#f4a3b5', dark: '#e07b96', light: '#fbd0da',
+    skill: { kind: 'roll', name: 'Hog Roll', desc: 'Roll forward, leaving a trail of farts',
+             cooldown: 10, dur: 0.5, speed: 720, every: 0.05, radius: 34, duration: 4, dps: 22 } },
+  { id: 'skunk',  name: 'Skunk', fur: '#2e2e33', dark: '#18181b', light: '#f5f5f5',
+    // bigger than the Fartzooka's cloud (14 puffs, reach 150, radius 55)
+    skill: { kind: 'stink', name: 'Stink Bomb', desc: 'A huge fart cloud all around you',
+             cooldown: 15, count: 20, reach: 200, radius: 62, duration: 6, dps: 25 } },
   { id: 'cat',    name: 'Cat',   fur: '#f5a742', dark: '#d9822b', light: '#ffd9e0' },
   { id: 'dog',    name: 'Dog',   fur: '#c98d4f', dark: '#7a4f2a', light: '#ecd2ad' },
   { id: 'bear',   name: 'Bear',  fur: '#8d5a3b', dark: '#5e3a24', light: '#d4a77a' },

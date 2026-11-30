@@ -1,8 +1,8 @@
 // Drawing the players: an animal face (see ANIMALS in config.js) holding a fart gun.
 // The face stays upright and its eyes look where the player aims; the gun points at the aim.
 //
-// drawCharacter({ x, y, aim, gun, animal, flash, ring })
-//   animal: index into ANIMALS   flash: true while hurt (white flash)
+// drawCharacter({ x, y, aim, gun, animal, flash, ring, spin })
+//   animal: index into ANIMALS   flash: true while hurt (white flash)   spin: tumble angle (Pig roll)
 //   ring:   outline colour, or null for none (multiplayer uses each player's colour,
 //           so two players who chose the same animal can still be told apart)
 
@@ -158,9 +158,10 @@ const ANIMAL_PARTS = {
 };
 
 // Draws one animal's head at the current origin.
-function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, ring = null } = {}) {
+function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, ring = null, spin = 0 } = {}) {
   const a = ANIMALS[index] || ANIMALS[0];
   const parts = ANIMAL_PARTS[a.id];
+  if (spin) { ctx.save(); ctx.rotate(spin); }
   parts.back(r, a);
   ctx.fillStyle = a.fur;
   ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
@@ -168,14 +169,15 @@ function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, ring = null } 
   else { ctx.strokeStyle = '#ffffff38'; ctx.lineWidth = Math.max(1, r * 0.06); ctx.stroke(); } // dark animals show up on the dark ground
   parts.face(r, a, aim);
   if (flash) { ctx.globalAlpha *= 0.75; ellipse(0, 0, r * 1.05, r * 1.05, '#fff'); ctx.globalAlpha /= 0.75; }
+  if (spin) ctx.restore();
 }
 
 // A player in the game: gun behind, animal head on top.
-function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius }) {
+function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius, spin = 0 }) {
   ctx.save();
   ctx.translate(x, y);
   drawGun(GUNS[gun] || GUNS[0], aim);
-  drawAnimal(animal, r, aim, { flash, ring });
+  drawAnimal(animal, r, aim, { flash, ring, spin });
   ctx.restore();
 }
 

@@ -4,7 +4,8 @@
 //   left half of the screen  = move (put your thumb down anywhere and drag)
 //   right half of the screen = aim, and fart while you hold it past the centre.
 //     How far you push sets how far away you aim (handy for the Fartzooka).
-// Tapping a gun slot switches guns; tapping the sound label mutes.
+// Tapping a gun slot switches guns; tapping the sound label mutes; the round button
+// above the gas gauge uses your animal's skill (skills.js).
 const keys = {};
 const mouse = { x: W / 2, y: H / 2, down: false };
 const touch = { move: null, aim: null, firing: false };
@@ -24,7 +25,11 @@ cv.addEventListener('pointerdown', e => {
 
   const isMouse = e.pointerType === 'mouse';
   touchMode = !isMouse;
-  if (isMouse) { mouse.x = p.x; mouse.y = p.y; if (e.button !== 0) return; }
+  if (isMouse) {
+    mouse.x = p.x; mouse.y = p.y;
+    if (e.button === 2) { requestSkill(); return; } // right-click: animal skill (skills.js)
+    if (e.button !== 0) return;
+  }
 
   // menus and buttons first
   if (state === 'menu') { menuTap(p.x, p.y); return; }
