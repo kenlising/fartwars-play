@@ -23,7 +23,8 @@ const GUNS = [
     cloud: { count: 14, reach: 150, radius: 55, duration: 6, dps: 25 } },
 ];
 
-// Recorded sounds. Gun sounds are matched by the gun's `sound` name above; 'eat' plays when you eat food.
+// Recorded sounds. Gun sounds are matched by the gun's `sound` name above; 'eat' plays when you eat food;
+// 'skunk' and 'snore' are animal skills (which skill uses which recording: skill() in sounds.js).
 // Anything not listed here uses the built-in synthesised sound from sounds.js.
 //   file: path to the audio file   vol: volume (0-1)
 //   maxVoices: most copies allowed to play at once (the oldest is cut off)
@@ -34,6 +35,9 @@ const SOUND_FILES = {
   shotgun: { file: 'sounds/fart-5.mp3',  vol: 1.0,  maxVoices: 2 },
   zooka:   { file: 'sounds/fart-29.mp3', vol: 1.0,  maxVoices: 2 },
   eat:     { file: 'sounds/nomnomnomnom.mp3', vol: 1.0, maxVoices: 1 },
+  skunk:   { file: 'sounds/fart-11.mp3', vol: 1.0, maxVoices: 2 },
+  // the first snore of sounds/snore.mp3 (the whole recording is 37 s, too big to download for a 2 s nap)
+  snore:   { file: 'sounds/snore-short.wav', vol: 1.0, maxVoices: 2 },
 };
 
 // Animals players can choose to look like (drawn by js/animals.js).
