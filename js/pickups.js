@@ -1,4 +1,4 @@
-// Pickups dropped by enemies: health packs and new guns.
+// Pickups dropped by enemies: hearts (health) and new guns.
 // (Gas refills come from food lying around the map, see food.js.)
 let pickups = [];
 
@@ -45,9 +45,33 @@ function drawPickups() {
       drawGunIcon(p.gun, p.x, p.y - 2 + bob, 54, -0.3);
       continue;
     }
-    ctx.fillStyle = '#2ecc71'; // health pack
-    ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#111';
-    ctx.fillText('+', p.x, p.y + 1);
+    // health: a red heart that gently beats over a soft glow
+    const t = performance.now() / 1000, beat = 1 + Math.max(0, Math.sin(t * 6)) * 0.12;
+    const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 26);
+    glow.addColorStop(0, '#ff4d6d88'); glow.addColorStop(1, '#ff4d6d00');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + 15, 11, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    drawHeart(p.x, p.y, 13 * beat);
   }
+}
+
+// A heart centred on (x, y), `size` from the middle to each side.
+function drawHeart(x, y, size) {
+  const s = size;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, s * 0.95);                                         // bottom point
+  ctx.bezierCurveTo(-s * 1.1, s * 0.2, -s * 1.1, -s * 0.75, -s * 0.5, -s * 0.8);
+  ctx.bezierCurveTo(-s * 0.2, -s * 0.85, 0, -s * 0.55, 0, -s * 0.35); // left bump into the dip
+  ctx.bezierCurveTo(0, -s * 0.55, s * 0.2, -s * 0.85, s * 0.5, -s * 0.8);
+  ctx.bezierCurveTo(s * 1.1, -s * 0.75, s * 1.1, s * 0.2, 0, s * 0.95);
+  ctx.closePath();
+  ctx.fillStyle = '#e8304f'; ctx.fill();
+  ctx.strokeStyle = '#8a1028'; ctx.lineWidth = Math.max(1, s * 0.1); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';                        // shine
+  ctx.beginPath(); ctx.ellipse(-s * 0.45, -s * 0.4, s * 0.18, s * 0.12, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
