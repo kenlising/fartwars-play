@@ -1,8 +1,9 @@
 // Drawing the players: an animal face (see ANIMALS in config.js) holding a fart gun.
 // The face stays upright and its eyes look where the player aims; the gun points at the aim.
 //
-// drawCharacter({ x, y, aim, gun, animal, flash, ring, spin })
+// drawCharacter({ x, y, aim, gun, animal, flash, ring, spin, alpha, lift })
 //   animal: index into ANIMALS   flash: true while hurt (white flash)   spin: tumble angle (Pig roll)
+//   alpha: see-through (Fox sneak)   lift: height off the ground (Frog leap)
 //   ring:   outline colour, or null for none (multiplayer uses each player's colour,
 //           so two players who chose the same animal can still be told apart)
 
@@ -173,9 +174,15 @@ function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, ring = null, s
 }
 
 // A player in the game: gun behind, animal head on top.
-function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius, spin = 0 }) {
+function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius, spin = 0, alpha = 1, lift = 0 }) {
   ctx.save();
-  ctx.translate(x, y);
+  if (lift > 0) { // in the air (Frog leap): shadow on the ground, drawn higher and bigger
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.6, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha *= alpha;
+  ctx.translate(x, y - lift);
+  if (lift > 0) ctx.scale(1 + lift / 120, 1 + lift / 120);
   drawGun(GUNS[gun] || GUNS[0], aim);
   drawAnimal(animal, r, aim, { flash, ring, spin });
   ctx.restore();

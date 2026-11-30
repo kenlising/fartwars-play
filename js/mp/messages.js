@@ -1,4 +1,7 @@
 // Multiplayer: handling messages.
+
+// The skill effects the host can announce (anything else is ignored).
+const SKILL_EVENTS = ['roll', 'stampede', 'stink', 'nine', 'saved', 'fetch', 'hibernate', 'leap', 'land', 'bamboo', 'sneak', 'carrot', 'carrotHit'];
 //   - host side: what players send the host (joining, controls, renames)
 //   - every player: what the host sends (snapshots and events)
 // Data from the host is cleaned by checks.js before it is used here.
@@ -149,14 +152,22 @@ function onEvent(e) {
       break;
     }
     case 'skill': { // an animal skill going off (the host has checked it)
-      const kind = e.s === 'stink' ? 'stink' : 'roll';
+      if (!SKILL_EVENTS.includes(e.s)) break;
+      const kind = e.s, x = WX(e.x), y = WY(e.y);
       const dur = chk.num(e.dur, 0, 20), dps = chk.num(e.dps, 0, 500);
-      for (const [x, y, r] of checkPuffs(e.puffs)) spawnCloud(x, y, r, { duration: dur, dps }, false);
+      for (const [px, py, r] of checkPuffs(e.puffs)) spawnCloud(px, py, r, { duration: dur, dps }, false);
       if (clouds.length > 400) clouds.splice(0, clouds.length - 400);
-      const x = WX(e.x), y = WY(e.y);
+      if (kind === 'carrot') throwCarrot(x, y, WX(e.tx), WY(e.ty), chk.num(e.t, 0.05, 3, 0.5)); // for show
       if (mine || onScreen(x, y)) { skillEffects(kind, x, y); sfx.skill(kind); }
       break;
     }
+    case 'push': // a charging Cow knocked us aside (we move ourselves, so we apply it)
+      if (e.v === mp.myId && mp.me.alive) {
+        mp.me.x = clamp(mp.me.x + chk.num(e.dx, -400, 400), PLAYER.radius, MULTIPLAYER.world.w - PLAYER.radius);
+        mp.me.y = clamp(mp.me.y + chk.num(e.dy, -400, 400), PLAYER.radius, MULTIPLAYER.world.h - PLAYER.radius);
+        addShake(10); sfx.hurt();
+      }
+      break;
     case 'eat': {
       const x = WX(e.x), y = WY(e.y), f = FOODS[chk.int(e.f, 0, FOODS.length - 1)];
       burst(x, y, '#a8c040', 14, 160);

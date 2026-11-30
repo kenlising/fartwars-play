@@ -39,28 +39,55 @@ const SOUND_FILES = {
 // Animals players can choose to look like (drawn by js/animals.js).
 //   fur: main colour   dark/light: colours for ears, snout, patches and so on
 //   skill: the animal's special move (E / Shift / right-click, or the skill button on phones).
-//     Handled by js/skills.js (and js/mp/host.js in multiplayer).
-//     cooldown: seconds before it can be used again
-//     roll:  dash in the direction you're moving (or aiming) for `dur` seconds at `speed`,
-//            dropping a fart puff of size `radius` every `every` seconds
-//     stink: a big cloud around yourself (count/reach/radius work like the guns' clouds)
-//     cloud duration: seconds it lingers   dps: damage per second to anyone else inside
+//     Classic: js/skills-classic.js   Multiplayer: js/mp/host-skills.js
+//     cooldown: seconds before it can be used again   dur: how long it lasts (seconds)
+//     dmg: damage dealt   radius: how far it reaches (px)
+//     cloud: fart cloud it leaves (count/reach/radius like the guns' clouds,
+//            duration: seconds it lingers, dps: damage per second to others inside)
 const ANIMALS = [
   { id: 'pig',    name: 'Pig',   fur: '#f4a3b5', dark: '#e07b96', light: '#fbd0da',
+    // roll the way you're moving (or aiming), dropping a puff every `every` seconds
     skill: { kind: 'roll', name: 'Hog Roll', desc: 'Roll forward, leaving a trail of farts',
-             cooldown: 10, dur: 0.5, speed: 720, every: 0.05, radius: 34, duration: 4, dps: 22 } },
+             cooldown: 10, dur: 0.5, speed: 720, every: 0.05, cloud: { radius: 34, duration: 4, dps: 22 } } },
   { id: 'skunk',  name: 'Skunk', fur: '#2e2e33', dark: '#18181b', light: '#f5f5f5',
     // bigger than the Fartzooka's cloud (14 puffs, reach 150, radius 55)
     skill: { kind: 'stink', name: 'Stink Bomb', desc: 'A huge fart cloud all around you',
-             cooldown: 15, count: 20, reach: 200, radius: 62, duration: 6, dps: 25 } },
-  { id: 'cat',    name: 'Cat',   fur: '#f5a742', dark: '#d9822b', light: '#ffd9e0' },
-  { id: 'dog',    name: 'Dog',   fur: '#c98d4f', dark: '#7a4f2a', light: '#ecd2ad' },
-  { id: 'bear',   name: 'Bear',  fur: '#8d5a3b', dark: '#5e3a24', light: '#d4a77a' },
-  { id: 'frog',   name: 'Frog',  fur: '#6cc24a', dark: '#3f8f2c', light: '#c6ec9f' },
-  { id: 'panda',  name: 'Panda', fur: '#f2f2f2', dark: '#1e1e1e', light: '#ffffff' },
-  { id: 'fox',    name: 'Fox',   fur: '#e2642c', dark: '#3a2418', light: '#fff4e6' },
-  { id: 'bunny',  name: 'Bunny', fur: '#c9c3d6', dark: '#9d95b0', light: '#f7b6c8' },
-  { id: 'cow',    name: 'Cow',   fur: '#f5f5f0', dark: '#262626', light: '#f4a8b4' },
+             cooldown: 15, cloud: { count: 20, reach: 200, radius: 62, duration: 6, dps: 25 } } },
+  { id: 'cat',    name: 'Cat',   fur: '#f5a742', dark: '#d9822b', light: '#ffd9e0',
+    // for `dur` seconds, a hit that would knock you out leaves you on 1 health instead
+    skill: { kind: 'nine', name: 'Nine Lives', desc: 'Survive the next knockout on 1 health',
+             cooldown: 20, dur: 8 } },
+  { id: 'dog',    name: 'Dog',   fur: '#c98d4f', dark: '#7a4f2a', light: '#ecd2ad',
+    // pulls food and gun pickups within `radius` towards you at `speed` for `dur` seconds
+    skill: { kind: 'fetch', name: 'Fetch!', desc: 'Pull nearby food and guns to you',
+             cooldown: 12, dur: 1, radius: 420, speed: 900 } },
+  { id: 'bear',   name: 'Bear',  fur: '#8d5a3b', dark: '#5e3a24', light: '#d4a77a',
+    // can't move or shoot; takes only `taken` of the damage and heals `heal` over the nap
+    skill: { kind: 'hibernate', name: 'Hibernate', desc: 'Curl up: almost no damage, and heal',
+             cooldown: 18, dur: 2, taken: 0.1, heal: 40 } },
+  { id: 'frog',   name: 'Frog',  fur: '#6cc24a', dark: '#3f8f2c', light: '#c6ec9f',
+    // jump up to `range` towards your aim; can't be hit in the air; splash on landing
+    skill: { kind: 'leap', name: 'Leap', desc: 'Jump where you aim and land with a fart splash',
+             cooldown: 10, dur: 0.45, range: 380, radius: 110, dmg: 40,
+             cloud: { count: 6, reach: 60, radius: 40, duration: 3, dps: 15 } } },
+  { id: 'panda',  name: 'Panda', fur: '#f2f2f2', dark: '#1e1e1e', light: '#ffffff',
+    // fills your gas tank, and shooting costs no gas for `dur` seconds
+    skill: { kind: 'bamboo', name: 'Bamboo Bloat', desc: 'Full gas, and free shots for a while',
+             cooldown: 20, dur: 5 } },
+  { id: 'fox',    name: 'Fox',   fur: '#e2642c', dark: '#3a2418', light: '#fff4e6',
+    // nearly invisible to other players (and enemies lose track of you) for `dur` seconds
+    skill: { kind: 'sneak', name: 'Sly Sneak', desc: 'Go nearly invisible for a few seconds',
+             cooldown: 16, dur: 4 } },
+  { id: 'bunny',  name: 'Bunny', fur: '#c9c3d6', dark: '#9d95b0', light: '#f7b6c8',
+    // throw a carrot up to `range` towards your aim; it lands after `dur` seconds and bursts
+    skill: { kind: 'carrot', name: 'Carrot Toss', desc: 'Throw a carrot that bursts into a fart cloud',
+             cooldown: 8, dur: 0.55, range: 450, radius: 80, dmg: 30,
+             cloud: { count: 10, reach: 90, radius: 42, duration: 5, dps: 20 } } },
+  { id: 'cow',    name: 'Cow',   fur: '#f5f5f0', dark: '#262626', light: '#f4a8b4',
+    // charge the way you're moving (or aiming); anyone you hit takes `dmg` and is knocked `push` px
+    skill: { kind: 'stampede', name: 'Stampede', desc: 'Charge and knock everyone aside',
+             cooldown: 12, dur: 0.55, speed: 620, dmg: 20, push: 150,
+             cloud: { count: 8, reach: 70, radius: 40, duration: 4, dps: 18 } } },
 ];
 
 // Gassy food scattered around the map. Walk over it to refill your gas tank.

@@ -34,6 +34,8 @@ function createHost(out, opts = {}) {
   const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
   const r1 = v => Math.round(v * 10) / 10;
   const emit = e => S.events.push(e);
+  // animal skills (js/mp/host-skills.js); damage and addClouds are defined below
+  const skills = createHostSkills({ S, emit, r1, WW, WH, damage: (...a) => damage(...a), addClouds: (...a) => addClouds(...a) });
 
   function cleanName(name) {
     const s = String(name || '').replace(/[^\p{L}\p{N} _\-!?.']/gu, '').trim().slice(0, 16);
@@ -63,7 +65,7 @@ function createHost(out, opts = {}) {
       x: s.x, y: s.y, tx: s.x, ty: s.y,
       alive: true, hp: PLAYER.maxHp, gas: PLAYER.maxGas,
       gun: 0, owned: GUNS.map((g, i) => i === 0), cd: 0.3,
-      protect: M.spawnProtection, respawnT: 0, rollT: 0,
+      protect: M.spawnProtection, respawnT: 0, fx: newFx(),
     });
     p.damagers.clear();
     p.spawnSeq++;
@@ -77,7 +79,7 @@ function createHost(out, opts = {}) {
       id, name: cleanName(name), color: freeColor(), animal: animalOf(animal),
       aim: 0, fire: false, score: 0, kills: 0, deaths: 0,
       damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
-      skillSeq: 0, skillCd: 0, rollT: 0, puffT: 0, // animal skill (see useSkill)
+      skillSeq: 0, skillCd: 0, fx: newFx(), // animal skill (see host-skills.js)
     };
     S.players.set(id, p);
     respawn(p);
@@ -125,20 +127,24 @@ function createHost(out, opts = {}) {
     p.tx = num(d.tx, p.x); p.ty = num(d.ty, p.y);
     const g = num(d.gun, p.gun) | 0;
     if (p.owned[g]) p.gun = g;
-    // sk counts the player's skill presses; a higher number means a new press
-    const sk = num(d.sk, p.skillSeq);
-    if (Number.isInteger(sk) && sk > p.skillSeq) { p.skillSeq = sk; useSkill(p); }
     // ignore positions from before a respawn (they'd drag the player back to where they died)
     if (p.alive && d.sq === p.spawnSeq) {
       p.x = clampN(num(d.x, p.x), PLAYER.radius, WW - PLAYER.radius);
       p.y = clampN(num(d.y, p.y), PLAYER.radius, WH - PLAYER.radius);
     }
+    // sk counts the player's skill presses; a higher number means a new press.
+    // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
+    p.leapTo = typeof d.lx === 'number' && typeof d.ly === 'number' && isFinite(d.lx) && isFinite(d.ly) ? { x: d.lx, y: d.ly } : null;
+    const sk = num(d.sk, p.skillSeq);
+    if (Number.isInteger(sk) && sk > p.skillSeq) { p.skillSeq = sk; skills.useSkill(p); }
   }
 
   // ---------- combat ----------
 
   function damage(v, amount, attackerId) {
     if (!v.alive || v.protect > 0 || S.phase !== 'play' || v.id === attackerId) return;
+    amount = skills.adjustDamage(v, amount); // Frog in the air, Bear napping, Cat's Nine Lives
+    if (amount <= 0) return;
     v.hp -= amount;
     if (S.players.has(attackerId)) v.damagers.add(attackerId);
     if (v.hp <= 0) kill(v, attackerId);
@@ -163,8 +169,9 @@ function createHost(out, opts = {}) {
 
   function fire(p) {
     const g = GUNS[p.gun];
-    if (p.gas < g.cost) return;
-    p.gas -= g.cost;
+    const cost = skills.shotCost(p, g);
+    if (!skills.canFire(p) || p.gas < cost) return;
+    p.gas -= cost;
     p.cd = g.delay;
     const ang = p.aim;
     const mx = p.x + Math.cos(ang) * 26, my = p.y + Math.sin(ang) * 26;
@@ -232,39 +239,6 @@ function createHost(out, opts = {}) {
         if (Math.hypot(v.x - c.x, v.y - c.y) < c.r + PLAYER.radius * 0.5 && (!best || c.dps > best.dps)) best = c;
       }
       if (best) damage(v, best.dps * dt, best.owner);
-    }
-  }
-
-  // ---------- animal skills (settings in ANIMALS in config.js) ----------
-
-  function useSkill(p) {
-    const sk = (ANIMALS[p.animal] || {}).skill;
-    // the cooldown is enforced here, not by players (with half a second of slack for network delay)
-    if (!sk || !p.alive || p.skillCd > 0.5) return;
-    p.skillCd = sk.cooldown;
-    if (sk.kind === 'roll') {
-      p.rollT = sk.dur; p.puffT = 0; // the player moves themselves; the trail is dropped in updateSkills
-      emit({ k: 'skill', p: p.id, s: 'roll', x: r1(p.x), y: r1(p.y), puffs: [], dur: 0, dps: 0 });
-    } else if (sk.kind === 'stink') {
-      const puffs = addClouds(blobPuffs(p.x, p.y, sk), sk, p.id);
-      emit({ k: 'skill', p: p.id, s: 'stink', x: r1(p.x), y: r1(p.y), puffs, dur: sk.duration, dps: sk.dps });
-    }
-  }
-
-  // Cooldowns, and the Pig's fart trail while it rolls.
-  function updateSkills(dt) {
-    for (const p of S.players.values()) {
-      p.skillCd -= dt;
-      if (p.rollT <= 0) continue;
-      p.rollT -= dt;
-      p.puffT -= dt;
-      const sk = ANIMALS[p.animal].skill;
-      if (!p.alive || !sk || sk.kind !== 'roll') { p.rollT = 0; continue; }
-      if (p.puffT <= 0) {
-        p.puffT = sk.every;
-        const puffs = addClouds([{ x: p.x, y: p.y, r: sk.radius }], sk, p.id);
-        emit({ k: 'fan', puffs, dur: sk.duration, dps: sk.dps });
-      }
     }
   }
 
@@ -338,7 +312,7 @@ function createHost(out, opts = {}) {
         hp: Math.max(0, Math.round(p.hp)), gas: Math.round(p.gas), g: p.gun,
         o: p.owned.map(Number), al: p.alive ? 1 : 0, rt: r1(p.respawnT), pr: p.protect > 0 ? 1 : 0,
         s: p.score, k: p.kills, d: p.deaths, sq: p.spawnSeq,
-        rl: p.rollT > 0 ? 1 : 0, sc: r1(Math.max(0, p.skillCd)), // rolling? skill cooldown
+        fx: skills.bits(p), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
       })),
       fd: S.foods.map(f => [r1(f.x), r1(f.y), f.type]),
       gn: S.guns.map(g => [r1(g.x), r1(g.y), g.g]),
@@ -371,7 +345,7 @@ function createHost(out, opts = {}) {
         fire(p);
       }
     }
-    updateSkills(dt);
+    skills.update(dt);
     updateBullets(dt);
     updateClouds(dt);
     updatePickups(dt);

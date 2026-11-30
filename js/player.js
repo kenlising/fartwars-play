@@ -12,12 +12,12 @@ function createPlayer() {
     hurt: 0,                             // seconds of white "got hit" flash left
     noGasCd: 0,                          // stops "OUT OF GAS" spamming every frame
     skillCd: 0,                          // seconds until the animal's skill is ready (skills.js)
-    roll: null,                          // the Pig's roll while it's happening
+    fx: newFx(),                         // the skill's timers and moves (skills.js)
   };
 }
 
 function updatePlayer(dt) {
-  // animal skill; while the Pig rolls, the roll does the moving
+  // animal skill (skills-classic.js); while it rolls, charges, leaps or naps, it does the moving
   if (!updateSkillClassic(dt)) {
     // movement from keys or the left thumbstick (see input.js)
     const m = moveInput();
@@ -39,6 +39,8 @@ function updatePlayer(dt) {
 }
 
 function damagePlayer(amount) {
+  amount = skillDamageClassic(amount); // skills can soften or block a hit
+  if (amount <= 0) return;
   player.hp -= amount;
   player.hurt = 0.2;
   addShake(12);
@@ -50,10 +52,13 @@ function aimAngle() {
   return Math.atan2(mouse.y - player.y, mouse.x - player.x);
 }
 
+// your chosen animal holding the current gun, looking however its skill makes it look
 function drawPlayer() {
-  // your chosen animal holding the current gun (see animals.js)
+  const fx = player.fx, bits = fxBits(fx), look = fxLook(bits, fx.leap, true);
   drawCharacter({ x: player.x, y: player.y, aim: aimAngle(), gun: player.gun, animal: myAnimal,
-                  flash: player.hurt > 0, r: player.r, spin: rollSpin(player.roll, mySkill()) });
+                  flash: player.hurt > 0, r: player.r, spin: fxSpin(myAnimal, fx.dash, bits),
+                  alpha: look.alpha, lift: look.lift });
+  drawFxAura(bits, player.x, player.y - look.lift);
 }
 
 function clamp(v, min, max) {

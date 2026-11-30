@@ -14,6 +14,7 @@ function mpDraw() {
     drawFood();
     drawPickups();
     drawBullets();
+    drawCarrots();
     drawMpPlayers();
     drawClouds();
     drawParticles();
@@ -57,10 +58,16 @@ function drawMpPlayers() {
   for (const p of list) {
     if (!p.al) continue;
     ctx.globalAlpha = p.pr && blink ? 0.45 : 1; // spawn protection: flicker
-    // your own animal comes from this device, so a change shows straight away
-    drawCharacter({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal: p.isMe ? myAnimal : p.an,
+    // your own animal and moves come from this device, so they show straight away
+    const animal = p.isMe ? myAnimal : p.an;
+    const bits = p.isMe ? (p.fx | fxBits(mp.me.fx)) : p.fx;
+    const look = fxLook(bits, p.isMe ? mp.me.fx.leap : null, p.isMe);
+    drawCharacter({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal,
                     flash: p.isMe && player.hurt > 0, ring: p.isMe ? '#fff' : p.c,
-                    spin: p.isMe ? rollSpin(mp.me.roll, mySkill()) : (p.rl ? performance.now() / 20 : 0) });
+                    spin: fxSpin(animal, p.isMe ? mp.me.fx.dash : null, bits), alpha: look.alpha, lift: look.lift });
+    ctx.globalAlpha = 1;
+    if (look.hideLabel) continue; // a sneaking Fox: no name or health bar to give it away
+    drawFxAura(bits, p.x, p.y - look.lift);
 
     // name and health above the player
     ctx.globalAlpha = 1;

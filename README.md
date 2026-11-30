@@ -4,6 +4,7 @@ A top-down browser shooter where every weapon is a fart. Play it at
 https://kenlising.github.io/fartwars-play/
 
 - **Classic**: survive waves of enemies on your own.
+- **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
 - **Multiplayer**: a 5-minute battle royale for up to 10 players. A kill is worth 1 point,
   and helping with a kill (an assist) is worth 0.5.
 
@@ -33,7 +34,8 @@ The files are plain scripts that share globals, loaded in the order listed in
 | `js/food.js` | Gassy food that refills your gas gauge |
 | `js/animals.js` | Draws the 10 animals players can be, holding their gun |
 | `js/look.js` | The "Choose your animal" screen |
-| `js/skills.js` | Animal skills (Pig roll, Skunk cloud), the skill button and the E / Shift / right-click controls |
+| `js/skills.js` | Animal skills: controls (E / Shift / right-click / skill button), timers, moves, carrots, effects |
+| `js/skills-classic.js` | What each animal skill does in Classic |
 | `js/game.js` | The game's states (menu, playing, dead, multiplayer) and the main update |
 | `js/render.js` | Draws the classic game each frame |
 | `js/ui.js` | Main menu, HUD, weapon slots and the gas gauge |
@@ -43,6 +45,7 @@ The files are plain scripts that share globals, loaded in the order listed in
 
 | File | What it does |
 |---|---|
+| `host-skills.js` | What each animal skill does in multiplayer (the host decides) |
 | `host.js` | The match referee. Runs only in the hosting player's browser and decides hits, kills and points |
 | `net.js` | Connections between players, matchmaking, room codes, and taking over when a host leaves |
 | `client.js` | Shared multiplayer state, joining and leaving, and the per-frame update |
@@ -68,8 +71,8 @@ The files are plain scripts that share globals, loaded in the order listed in
 
 - **Balance** (damage, speed, gas cost, food value, match length, room size): `js/config.js`
 - **Animals**: colours and skill settings (cooldown, size, damage) are in `ANIMALS` in `js/config.js`;
-  the shapes are in `js/animals.js`. A new kind of skill needs code in `js/skills.js` (Classic)
-  and `useSkill` in `js/mp/host.js` (multiplayer)
+  the shapes are in `js/animals.js`. A new kind of skill needs code in `js/skills-classic.js`
+  (Classic) and `js/mp/host-skills.js` (multiplayer), plus its look in `js/skills.js`
 - **Sounds**: put the file in `sounds/` (no `#` in the name), then point to it in
   `SOUND_FILES` in `js/config.js`. Recordings not listed there are never published.
 

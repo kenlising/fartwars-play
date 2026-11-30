@@ -3,8 +3,9 @@ let bullets = [];
 
 function shoot() {
   const g = GUNS[player.gun];
-  if (player.cd > 0) return;
-  if (player.gas < g.cost) {
+  if (player.cd > 0 || !canShootClassic()) return;
+  const cost = shotCostClassic(g); // free while the Panda's Bamboo Bloat lasts
+  if (player.gas < cost) {
     if (player.noGasCd <= 0) {
       addFloater(player.x, player.y - 30, 'OUT OF GAS! Eat something!', '#ff8a65');
       sfx.empty();
@@ -13,7 +14,7 @@ function shoot() {
     return;
   }
 
-  player.gas -= g.cost;
+  player.gas -= cost;
   player.cd = g.delay;
   sfx.shot(g.sound);
 

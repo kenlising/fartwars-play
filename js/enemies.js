@@ -23,8 +23,10 @@ function spawnEnemy(wave) {
 function updateEnemies(dt) {
   for (const e of enemies) {
     const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
-    e.x += dx / d * e.speed * dt;
-    e.y += dy / d * e.speed * dt;
+    const goal = enemyTarget(e); // you, unless you're sneaking (skills-classic.js)
+    const gx = goal.x - e.x, gy = goal.y - e.y, gd = Math.hypot(gx, gy) || 1;
+    e.x += gx / gd * e.speed * dt;
+    e.y += gy / gd * e.speed * dt;
     e.flash -= dt;
     e.hitCd -= dt;
     e.gassed -= dt;

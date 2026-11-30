@@ -15,7 +15,7 @@ function start() {
   state = 'play';
   resetTouch();
   player = createPlayer();
-  bullets = []; enemies = []; pickups = []; clouds = []; foods = [];
+  bullets = []; enemies = []; pickups = []; clouds = []; foods = []; carrots = [];
   particles = []; rings = []; floaters = [];
   wave = 0; score = 0; shake = 0;
   waveTimer = WAVES.firstDelay;

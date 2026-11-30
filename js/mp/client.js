@@ -74,7 +74,8 @@ function mpStart(mode) {
   mouse.down = false;
   bullets = []; clouds = []; foods = []; pickups = []; particles = []; rings = []; floaters = [];
   mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false;
-  mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0 };
+  mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0, fx: newFx() };
+  carrots = [];
   player = { x: mp.me.x, y: mp.me.y, r: PLAYER.radius, hp: PLAYER.maxHp, gas: PLAYER.maxGas, gun: 0,
              owned: GUNS.map((g, i) => i === 0), cd: 0, hurt: 0, noGasCd: 0, skillCd: 0 };
   mp.skillSeq = 0; // how many times we've used our skill (sent to the host with our controls)
@@ -155,32 +156,6 @@ function mpUpdate(dt) {
   const me = mp.me;
   const WW = MULTIPLAYER.world.w, WH = MULTIPLAYER.world.h;
 
-  // animal skill: tell the host (it checks the cooldown and makes the clouds);
-  // the Pig's roll moves us straight away so it feels instant
-  const sk = mySkill();
-  if (takeSkillPress() && sk && me.alive) {
-    if (player.skillCd > 0) skillNotReady(me.x, me.y, player.skillCd);
-    else {
-      player.skillCd = sk.cooldown;
-      mp.skillSeq++;
-      if (sk.kind === 'roll') me.roll = startRoll(sk, me.aim || 0);
-    }
-  }
-  if (me.roll && (!me.alive || me.roll.t <= 0)) me.roll = null;
-
-  // move ourselves
-  if (me.alive && me.roll) rollStep(me.roll, me, sk, dt, WW, WH, null);
-  else if (me.alive) {
-    const m = moveInput();
-    me.x = clamp(me.x + m.x * PLAYER.speed * dt, PLAYER.radius, WW - PLAYER.radius);
-    me.y = clamp(me.y + m.y * PLAYER.speed * dt, PLAYER.radius, WH - PLAYER.radius);
-  }
-  player.x = me.x; player.y = me.y;
-
-  // camera follows us (centred if the arena is smaller than the screen)
-  mp.camX = WW <= W ? (WW - W) / 2 : clamp(me.x - W / 2, -30, WW - W + 30);
-  mp.camY = WH <= H ? (WH - H) / 2 : clamp(me.y - H / 2, -30, WH - H + 30);
-
   // aim and trigger: right thumbstick on touch screens, otherwise the mouse
   let aim, tx, ty, firing;
   const s = stickVector(touch.aim);
@@ -197,9 +172,41 @@ function mpUpdate(dt) {
   me.aim = aim;
   for (let i = 0; i < GUNS.length; i++) if (keys[String(i + 1)] && player.owned[i]) player.gun = i;
 
+  // animal skill: tell the host (it checks the cooldown, makes the clouds, deals the damage).
+  // Moves (roll, charge, leap) and the Bear's nap start here straight away so they feel instant.
+  const sk = mySkill(), fx = me.fx;
+  tickFx(fx, dt);
+  if (!me.alive) me.fx = newFx();
+  else if (takeSkillPress() && sk) {
+    if (player.skillCd > 0) skillNotReady(me.x, me.y, player.skillCd);
+    else {
+      player.skillCd = sk.cooldown;
+      mp.skillSeq++;
+      if (sk.kind === 'roll' || sk.kind === 'stampede') fx.dash = startDash(sk, aim);
+      else if (sk.kind === 'leap') fx.leap = startLeap(sk, me.x, me.y, tx, ty, WW, WH);
+      else if (sk.kind === 'hibernate') fx.hib = sk.dur;
+    }
+  }
+
+  // move ourselves
+  if (me.alive && fx.dash) { dashStep(fx.dash, me, sk, dt, WW, WH, null); if (fx.dash.t <= 0) fx.dash = null; }
+  else if (me.alive && fx.leap) { leapStep(fx.leap, me, dt); if (fx.leap.t <= 0) fx.leap = null; }
+  else if (me.alive && !(fx.hib > 0)) { // (a hibernating Bear can't move)
+    const m = moveInput();
+    me.x = clamp(me.x + m.x * PLAYER.speed * dt, PLAYER.radius, WW - PLAYER.radius);
+    me.y = clamp(me.y + m.y * PLAYER.speed * dt, PLAYER.radius, WH - PLAYER.radius);
+  }
+  player.x = me.x; player.y = me.y;
+  if (fx.hib > 0) firing = false; // or shoot
+
+  // camera follows us (centred if the arena is smaller than the screen)
+  mp.camX = WW <= W ? (WW - W) / 2 : clamp(me.x - W / 2, -30, WW - W + 30);
+  mp.camY = WH <= H ? (WH - H) / 2 : clamp(me.y - H / 2, -30, WH - H + 30);
+
   // tell the host (every frame if we are the host, otherwise ~20 times a second)
   const inp = { t: 'in', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, aim: Math.round(aim * 100) / 100,
                 fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq, sk: mp.skillSeq };
+  if (fx.leap) { inp.lx = Math.round(fx.leap.x1); inp.ly = Math.round(fx.leap.y1); } // where we'll land
   if (mp.host) mp.host.input(mp.myId, inp);
   else {
     mp.sendT -= dt;
@@ -213,8 +220,9 @@ function mpUpdate(dt) {
     player.noGasCd = 1;
   }
 
-  // visual-only projectiles (the host decides what they hit)
+  // visual-only projectiles and carrots (the host decides what they hit)
   updateBullets(dt);
+  updateCarrots(dt);
   bullets = bullets.filter(b => b.life > 0);
 
   // smooth other players towards their reported positions

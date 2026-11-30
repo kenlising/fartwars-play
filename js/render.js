@@ -21,6 +21,7 @@ function draw() {
     drawPickups();
     drawEnemies();
     drawBullets();
+    drawCarrots();      // the Bunny's carrots in the air
     if (state === 'play') drawPlayer();
     drawClouds();       // gas goes on top so things look like they're inside it
   }

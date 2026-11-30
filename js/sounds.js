@@ -266,14 +266,26 @@ const sfx = (() => {
       // the recorded Fartzooka fart is still playing from the launch, so only add a synth fart without it
       if (!samples.zooka) fart({ dur: 1.3, pitch: 58, end: 36, wet: 0.55, sputter: 0.6, jitter: 0.3, cutoff: 650, vol: 0.6, body: 9, delay: 0.04 });
     },
-    skill(kind) { // an animal's special move: the recorded farts if there are any
-      if (!ok('skill', 0.2)) return;
-      if (kind === 'stink') {
-        hiss({ dur: 0.9, vol: 0.3, from: 3000, to: 300, type: 'bandpass' });
-        if (!playSample('zooka')) fart({ dur: 1.4, pitch: 70, end: 40, wet: 0.6, sputter: 0.5, jitter: 0.3, cutoff: 700, vol: 0.6, body: 9 });
-      } else {
-        if (!playSample('shotgun')) fart({ dur: 0.5, pitch: 120, end: 70, wet: 0.3, sputter: 0.3, cutoff: 900, vol: 0.45 });
-      }
+    skill(kind) { // animal skills (see skills.js); the big farty ones use the recordings
+      if (!ok('skill:' + kind, 0.15)) return;
+      const bigFart = () => playSample('zooka') || fart({ dur: 1.4, pitch: 70, end: 40, wet: 0.6, sputter: 0.5, jitter: 0.3, cutoff: 700, vol: 0.6, body: 9 });
+      const fartBlast = () => playSample('shotgun') || fart({ dur: 0.5, pitch: 120, end: 70, wet: 0.3, sputter: 0.3, cutoff: 900, vol: 0.45 });
+      const sounds = {
+        stink: () => { hiss({ dur: 0.9, vol: 0.3, from: 3000, to: 300, type: 'bandpass' }); bigFart(); },
+        roll: fartBlast,
+        stampede: () => { tone({ type: 'sawtooth', from: 160, to: 110, dur: 0.5, vol: 0.12 }); fartBlast(); }, // moo + toot
+        land: fartBlast,
+        carrotHit: fartBlast,
+        nine: () => [660, 880].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.12, vol: 0.12, delay: i * 0.1 })),
+        saved: () => [880, 660, 990].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.12, vol: 0.15, delay: i * 0.09 })),
+        fetch: () => tone({ type: 'square', from: 500, to: 900, dur: 0.15, vol: 0.08 }),
+        hibernate: () => tone({ from: 300, to: 120, dur: 0.6, vol: 0.15 }),
+        leap: () => tone({ type: 'triangle', from: 200, to: 700, dur: 0.25, vol: 0.15 }),
+        bamboo: () => { hiss({ dur: 0.15, vol: 0.2, from: 1800, to: 800, type: 'bandpass' }); fart({ dur: 0.3, pitch: 160, end: 220, wet: 0.1, sputter: 0.2, cutoff: 1500, vol: 0.3 }); },
+        sneak: () => hiss({ dur: 0.4, vol: 0.18, from: 600, to: 3000, type: 'bandpass' }),
+        carrot: () => tone({ type: 'triangle', from: 400, to: 800, dur: 0.15, vol: 0.12 }),
+      };
+      (sounds[kind] || fartBlast)();
     },
     hit() {
       if (!ok('hit', 0.05)) return;
