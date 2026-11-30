@@ -132,7 +132,7 @@ const WAVES = {
 // Multiplayer battle royale.
 const MULTIPLAYER = {
   siteUrl: 'https://kenlising.github.io/fartwars-play/', // the free public site (multiplayer can't run inside Claude)
-  matchSeconds: 300,      // 5-minute matches
+  matchSeconds: 180,      // 3-minute matches
   killPoints: 1,          // for landing the killing blow
   assistPoints: 0.5,      // for anyone else who damaged the player who died
   world: { w: 1800, h: 1200 }, // arena size, the same for every player whatever their screen

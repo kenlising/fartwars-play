@@ -11,7 +11,7 @@
 // the victim since their last respawn = MULTIPLAYER.assistPoints each.
 //
 // Phases: 'lobby' (players gather and can change name or animal; nobody can be hurt) -> 'play'
-// (the 5-minute match) -> 'end' (results) -> back to 'lobby'. In a private room the
+// (the match, MULTIPLAYER.matchSeconds long) -> 'end' (results) -> back to 'lobby'. In a private room the
 // host presses Start; in quick play a countdown starts once enough players are in.
 //
 // This file has no drawing or networking in it. createHost(out, opts) takes one

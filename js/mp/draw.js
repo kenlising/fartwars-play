@@ -121,7 +121,7 @@ function drawMpHud() {
   drawWeaponSlots();
   drawGasGauge();
   drawSkillButton(player.skillCd);
-  drawTouchControls();
+  drawTouchControls(mp.camX, mp.camY);
 
   if (s.ph === 'lobby') return drawLobby();
 

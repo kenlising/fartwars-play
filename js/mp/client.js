@@ -158,12 +158,16 @@ function mpUpdate(dt) {
 
   // aim and trigger: right thumbstick on touch screens, otherwise the mouse
   let aim, tx, ty, firing;
-  const s = stickVector(touch.aim);
-  if (touch.aim) {
-    aim = s.mag > 0 ? Math.atan2(s.y, s.x) : (me.aim || 0);
-    const dist = 80 + s.mag * 420;
-    tx = me.x + Math.cos(aim) * dist; ty = me.y + Math.sin(aim) * dist;
-    firing = s.mag > 0;
+  // fire stick: auto-aims at the nearest other player you can see (not sneaking Foxes)
+  const ta = touchAim(me.x, me.y, [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)));
+  if (ta) {
+    tx = ta.x; ty = ta.y;
+    aim = Math.atan2(ty - me.y, tx - me.x);
+    firing = true;
+  } else if (touchMode) { // fire stick let go: keep facing the same way
+    aim = me.aim || 0;
+    tx = me.x + Math.cos(aim) * 300; ty = me.y + Math.sin(aim) * 300;
+    firing = false;
   } else {
     tx = mouse.x + mp.camX; ty = mouse.y + mp.camY;
     aim = Math.atan2(ty - me.y, tx - me.x);

@@ -5,7 +5,7 @@ https://kenlising.github.io/fartwars-play/
 
 - **Classic**: survive waves of enemies on your own.
 - **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
-- **Multiplayer**: a 5-minute battle royale for up to 10 players. A kill is worth 1 point,
+- **Multiplayer**: a 3-minute battle royale for up to 10 players. A kill is worth 1 point,
   and helping with a kill (an assist) is worth 0.5.
 
 No build step and no installs: open `index.html` in a browser to play Classic.

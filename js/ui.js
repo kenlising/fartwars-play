@@ -186,7 +186,8 @@ function drawGasGauge() {
   const R = 70;
   // on narrow screens with the gun slots along the bottom, lift the gauge above them
   const lift = !touchMode && W < 700 ? 50 : 0;
-  const cx = W - R - 30, cy = H - 22 - lift;
+  // touch screens: bottom-centre, between the two thumbsticks
+  const cx = touchMode ? W / 2 : W - R - 30, cy = H - 22 - lift;
   const frac = Math.max(0, player.gas) / PLAYER.maxGas;
   const low = frac < 0.25;
 
