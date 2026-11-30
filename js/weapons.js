@@ -26,7 +26,7 @@ function shoot() {
     const sp = g.speed * (g.pellets > 1 ? 0.85 + Math.random() * 0.3 : 1);
     let life = g.life || 1.2;
     // rockets fly to where you clicked, then explode
-    if (g.rocket) life = Math.min(life, Math.hypot(mouse.x - mx, mouse.y - my) / sp);
+    if (g.rocket) { const m = mouseWorld(); life = Math.min(life, Math.hypot(m.x - mx, m.y - my) / sp); }
     bullets.push({
       x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
       dmg: g.dmg, life, color: g.color,
@@ -90,13 +90,13 @@ function updateBullets(dt) {
 // Remove spent projectiles. Rockets explode when they reach their target or hit something.
 function cleanupBullets() {
   for (const b of bullets) {
-    const offscreen = b.x < -50 || b.x > W + 50 || b.y < -50 || b.y > H + 50;
+    const offscreen = b.x < -50 || b.x > CLASSIC_WORLD.w + 50 || b.y < -50 || b.y > CLASSIC_WORLD.h + 50;
     if (b.rocket && !b.exploded && (b.life <= 0 || offscreen)) {
       b.exploded = true;
       explode(b.x, b.y, b.rocket, b.cloud);
     }
   }
-  bullets = bullets.filter(b => b.life > 0 && b.x > -50 && b.x < W + 50 && b.y > -50 && b.y < H + 50);
+  bullets = bullets.filter(b => b.life > 0 && b.x > -50 && b.x < CLASSIC_WORLD.w + 50 && b.y > -50 && b.y < CLASSIC_WORLD.h + 50);
 }
 
 function drawBullets() {

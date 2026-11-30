@@ -13,11 +13,13 @@ function pickFoodType() {
 }
 
 function spawnFood() {
-  // somewhere on screen, not too close to the edges or the player
+  // somewhere around the player (within about a screen's reach), inside the arena, not right on top of them
+  const WW = CLASSIC_WORLD.w, WH = CLASSIC_WORLD.h;
+  const cx = player ? player.x : WW / 2, cy = player ? player.y : WH / 2;
   let x, y, tries = 0;
   do {
-    x = 60 + Math.random() * (W - 120);
-    y = 60 + Math.random() * (H - 140);
+    x = clamp(cx + (Math.random() - 0.5) * 1100, 60, WW - 60);
+    y = clamp(cy + (Math.random() - 0.5) * 800, 60, WH - 60);
     tries++;
   } while (player && Math.hypot(x - player.x, y - player.y) < 150 && tries < 20);
   foods.push({ ...pickFoodType(), x, y, bob: Math.random() * 10 });

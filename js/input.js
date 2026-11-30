@@ -188,7 +188,7 @@ function touchAim(px, py, targets, speed = 900) {
 function updateTouchAim() {
   const a = touchAim(player.x, player.y, enemies, GUNS[player.gun].speed);
   touch.firing = !!a;
-  if (a) { mouse.x = a.x; mouse.y = a.y; }
+  if (a) { mouse.x = a.x - cam.x; mouse.y = a.y - cam.y; } // the mouse is in screen units
 }
 
 // The two sticks (always shown on touch screens), and a marker on the auto-aim target.

@@ -7,6 +7,15 @@ let score = 0;
 let waveTimer = 0;
 let deadTimer = 0;   // short pause after dying so a stray tap doesn't instantly restart
 
+// Classic camera: the top-left corner of what's on screen, in arena units. It keeps you in
+// the middle of the screen (or centres the whole arena if the screen is bigger than it).
+const cam = { x: 0, y: 0 };
+function updateCamera() {
+  const WW = CLASSIC_WORLD.w, WH = CLASSIC_WORLD.h;
+  cam.x = WW <= W ? (WW - W) / 2 : clamp(player.x - W / 2, -30, WW - W + 30);
+  cam.y = WH <= H ? (WH - H) / 2 : clamp(player.y - H / 2, -30, WH - H + 30);
+}
+
 function canStart() {
   return state === 'menu' || deadTimer <= 0;
 }
@@ -15,6 +24,7 @@ function start() {
   state = 'play';
   resetTouch();
   player = createPlayer();
+  updateCamera();
   bullets = []; enemies = []; pickups = []; clouds = []; foods = []; carrots = [];
   particles = []; rings = []; floaters = [];
   wave = 0; score = 0; shake = 0;
@@ -40,6 +50,7 @@ function update(dt) {
   if (state !== 'play') return;
 
   updatePlayer(dt);
+  updateCamera();
   updateBullets(dt);
   updateEnemies(dt);
   applyGasDamage(dt);

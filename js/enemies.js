@@ -9,10 +9,12 @@ function pickEnemyType(wave) {
 }
 
 function spawnEnemy(wave) {
-  // start just outside a random edge of the screen
+  // start just out of view, off a random edge of the screen (but no further out than the arena's edge)
   const side = Math.random() * 4 | 0;
-  const x = side === 0 ? -30 : side === 1 ? W + 30 : Math.random() * W;
-  const y = side === 2 ? -30 : side === 3 ? H + 30 : Math.random() * H;
+  let x = side === 0 ? cam.x - 40 : side === 1 ? cam.x + W + 40 : cam.x + Math.random() * W;
+  let y = side === 2 ? cam.y - 40 : side === 3 ? cam.y + H + 40 : cam.y + Math.random() * H;
+  x = clamp(x, -30, CLASSIC_WORLD.w + 30);
+  y = clamp(y, -30, CLASSIC_WORLD.h + 30);
 
   const e = { ...pickEnemyType(wave), x, y, flash: 0, hitCd: 0, gassed: 0 };
   e.hp *= 1 + wave * WAVES.hpGrowth;

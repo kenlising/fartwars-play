@@ -35,18 +35,7 @@ function mpDraw() {
 }
 
 function drawArena() {
-  const WW = MULTIPLAYER.world.w, WH = MULTIPLAYER.world.h;
-  ctx.fillStyle = '#1b1d23';
-  ctx.fillRect(0, 0, WW, WH);
-  ctx.strokeStyle = '#23262e';
-  ctx.lineWidth = 1;
-  const x0 = Math.max(0, Math.floor(mp.camX / 50) * 50), x1 = Math.min(WW, mp.camX + W + 50);
-  const y0 = Math.max(0, Math.floor(mp.camY / 50) * 50), y1 = Math.min(WH, mp.camY + H + 50);
-  for (let x = x0; x <= x1; x += 50) { ctx.beginPath(); ctx.moveTo(x, Math.max(0, y0)); ctx.lineTo(x, y1); ctx.stroke(); }
-  for (let y = y0; y <= y1; y += 50) { ctx.beginPath(); ctx.moveTo(Math.max(0, x0), y); ctx.lineTo(x1, y); ctx.stroke(); }
-  ctx.strokeStyle = '#c9b04a';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(0, 0, WW, WH);
+  drawFloor(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY); // render.js
 }
 
 function drawMpPlayers() {

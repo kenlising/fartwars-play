@@ -29,7 +29,7 @@ function useSkillClassic() {
       fx.hib = sk.dur;
       break;
     case 'leap':
-      fx.leap = startLeap(sk, x, y, mouse.x, mouse.y, W, H);
+      fx.leap = startLeap(sk, x, y, mouseWorld().x, mouseWorld().y, CLASSIC_WORLD.w, CLASSIC_WORLD.h);
       break;
     case 'bamboo':
       player.gas = PLAYER.maxGas;
@@ -39,7 +39,7 @@ function useSkillClassic() {
       fx.sneak = sk.dur;
       break;
     case 'carrot': {
-      const to = landingSpot(x, y, mouse.x, mouse.y, sk.range, W, H);
+      const to = landingSpot(x, y, mouseWorld().x, mouseWorld().y, sk.range, CLASSIC_WORLD.w, CLASSIC_WORLD.h);
       throwCarrot(x, y, to.x, to.y, sk.dur, (lx, ly) => {
         hurtEnemiesNear(lx, ly, sk.radius, sk.dmg);
         fartBlob(lx, ly, sk.cloud);
@@ -83,7 +83,7 @@ function updateSkillClassic(dt) {
 
   if (fx.dash) {
     const dash = fx.dash;
-    dashStep(dash, player, sk, dt, W, H, dash.kind === 'roll' ? (x, y) => spawnCloud(x, y, sk.cloud.radius, sk.cloud) : null);
+    dashStep(dash, player, sk, dt, CLASSIC_WORLD.w, CLASSIC_WORLD.h, dash.kind === 'roll' ? (x, y) => spawnCloud(x, y, sk.cloud.radius, sk.cloud) : null);
     if (dash.kind === 'stampede') { // knock aside every enemy the cow runs into (once each)
       for (const e of enemies) {
         if (dash.hit.has(e) || Math.hypot(e.x - player.x, e.y - player.y) > e.r + player.r + 4) continue;
@@ -133,7 +133,7 @@ const shotCostClassic = g => (player.fx.free > 0 ? 0 : g.cost);
 function enemyTarget(e) {
   if (player.fx.sneak <= 0) return player;
   if (!e.wander || Math.hypot(e.wander.x - e.x, e.wander.y - e.y) < 20) {
-    e.wander = { x: 40 + Math.random() * (W - 80), y: 40 + Math.random() * (H - 80) };
+    e.wander = { x: 40 + Math.random() * (CLASSIC_WORLD.w - 80), y: 40 + Math.random() * (CLASSIC_WORLD.h - 80) };
   }
   return e.wander;
 }

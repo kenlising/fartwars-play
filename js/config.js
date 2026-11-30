@@ -121,6 +121,9 @@ const ENEMY_TYPES = [
 
 const PLAYER = { radius: 16, maxHp: 100, speed: 260, maxGas: 100 };
 
+// Classic: the arena is bigger than the screen and the camera follows you around it.
+const CLASSIC_WORLD = { w: 1600, h: 1100 };
+
 const WAVES = {
   baseCount: 4,         // enemies in wave 0
   perWave: 2,           // extra enemies each wave

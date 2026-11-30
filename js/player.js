@@ -3,7 +3,7 @@ let player;
 
 function createPlayer() {
   return {
-    x: W / 2, y: H / 2,
+    x: CLASSIC_WORLD.w / 2, y: CLASSIC_WORLD.h / 2, // the middle of the arena
     r: PLAYER.radius, hp: PLAYER.maxHp, speed: PLAYER.speed,
     gas: PLAYER.maxGas,                  // shared ammo tank for every gun
     gun: 0,                              // index into GUNS
@@ -23,8 +23,8 @@ function updatePlayer(dt) {
   if (!updateSkillClassic(dt)) {
     // movement from keys or the left thumbstick (see input.js)
     const m = moveInput();
-    player.x = clamp(player.x + m.x * player.speed * dt, player.r, W - player.r);
-    player.y = clamp(player.y + m.y * player.speed * dt, player.r, H - player.r);
+    player.x = clamp(player.x + m.x * player.speed * dt, player.r, CLASSIC_WORLD.w - player.r);
+    player.y = clamp(player.y + m.y * player.speed * dt, player.r, CLASSIC_WORLD.h - player.r);
   }
   updateFacing(player, px, py, dt);
   updateTouchAim();
@@ -51,8 +51,12 @@ function damagePlayer(amount) {
   burst(player.x, player.y, '#4fc3f7', 10);
 }
 
+// Where the mouse (or the fire stick's aim) points, in arena units (the mouse itself is in screen units).
+const mouseWorld = () => ({ x: mouse.x + cam.x, y: mouse.y + cam.y });
+
 function aimAngle() {
-  return Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  const m = mouseWorld();
+  return Math.atan2(m.y - player.y, m.x - player.x);
 }
 
 // your chosen animal holding the current gun, looking however its skill makes it look
@@ -60,7 +64,8 @@ function drawPlayer() {
   const fx = player.fx, bits = fxBits(fx), look = fxLook(bits, fx.leap, true);
   drawCharacter({ x: player.x, y: player.y, aim: aimAngle(), gun: player.gun, animal: myAnimal,
                   flash: player.hurt > 0, r: player.r, spin: fxSpin(myAnimal, fx.dash, bits),
-                  alpha: look.alpha, lift: look.lift, facing: player.facing });
+                  alpha: look.alpha, lift: look.lift, facing: player.facing,
+                  ring: '#fff' }); // a white ring so you can always spot yourself
   drawFxAura(bits, player.x, player.y - look.lift);
 }
 

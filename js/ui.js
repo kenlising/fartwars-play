@@ -14,7 +14,8 @@ function drawUI() {
   drawWeaponSlots();
   drawGasGauge();
   drawSkillButton(player.skillCd);
-  drawTouchControls();
+  drawTouchControls(cam.x, cam.y);
+  if (state === 'play') drawEnemyArrows();
 
   if (state === 'play' && enemies.length === 0 && wave > 0) {
     ctx.fillStyle = '#fff'; ctx.font = 'bold 32px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -23,6 +24,29 @@ function drawUI() {
   if (state === 'dead') {
     centerText('YOU DIED', `Wave ${wave} · Score ${score}\n\n${touchMode ? 'Tap' : 'Click'} to continue`);
   }
+}
+
+// Red arrows at the edge of the screen pointing at enemies you can't see.
+function drawEnemyArrows() {
+  const m = 26; // how far in from the screen edge
+  let shown = 0;
+  for (const e of enemies) {
+    const sx = e.x - cam.x, sy = e.y - cam.y;
+    if (sx > -e.r && sx < W + e.r && sy > -e.r && sy < H + e.r) continue; // on screen
+    // where the line from the screen's centre to the enemy crosses the edge
+    const dx = sx - W / 2, dy = sy - H / 2;
+    const k = Math.min((W / 2 - m) / Math.abs(dx || 1e-6), (H / 2 - m) / Math.abs(dy || 1e-6));
+    const ax = W / 2 + dx * k, ay = H / 2 + dy * k, ang = Math.atan2(dy, dx);
+    const near = Math.hypot(e.x - player.x, e.y - player.y) < 700;
+    ctx.save();
+    ctx.translate(ax, ay); ctx.rotate(ang);
+    ctx.globalAlpha = near ? 0.9 : 0.45; // closer ones stand out
+    ctx.fillStyle = '#ff5252';
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (++shown >= 20) break;
+  }
+  ctx.globalAlpha = 1;
 }
 
 // ---------- main menu ----------
