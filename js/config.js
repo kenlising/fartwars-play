@@ -79,8 +79,8 @@ const ANIMALS = [
     skill: { kind: 'bamboo', name: 'Bamboo Bloat', desc: 'Full gas, and free shots for a while',
              cooldown: 20, dur: 5 } },
   { id: 'fox',    name: 'Fox',   fur: '#e2642c', dark: '#3a2418', light: '#fff4e6',
-    // nearly invisible to other players (and enemies lose track of you) for `dur` seconds
-    skill: { kind: 'sneak', name: 'Sly Sneak', desc: 'Go nearly invisible for a few seconds',
+    // invisible to other players (and enemies lose track of you) for `dur` seconds
+    skill: { kind: 'sneak', name: 'Sly Sneak', desc: 'Turn invisible to enemies for a few seconds',
              cooldown: 16, dur: 4 } },
   { id: 'bunny',  name: 'Bunny', fur: '#c9c3d6', dark: '#9d95b0', light: '#f7b6c8',
     // throw a carrot up to `range` towards your aim; it lands after `dur` seconds and bursts

@@ -67,7 +67,7 @@ function drawMpPlayers() {
                     spin: fxSpin(animal, p.isMe ? mp.me.fx.dash : null, bits), alpha: look.alpha, lift: look.lift,
                     facing: p.facing });
     ctx.globalAlpha = 1;
-    if (look.hideLabel) continue; // a sneaking Fox: no name or health bar to give it away
+    if (look.hideLabel) continue; // a sneaking Fox: nothing at all to give it away
     drawFxAura(bits, p.x, p.y - look.lift);
 
     // name and health above the player

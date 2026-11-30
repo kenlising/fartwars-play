@@ -10,14 +10,21 @@
 const keys = {};
 const mouse = { x: W / 2, y: H / 2, down: false };
 const touch = { move: null, aim: null, firing: false, lastAim: 0, target: null };
-const STICK_R = 60;          // how far (game units) a stick can be pushed
 const STICK_DEADZONE = 0.2;  // ignore tiny thumb wobbles
-const STICK_GRAB = STICK_R * 2.4; // a touch this close to a stick's centre grabs it
+// How far (game units) a stick can be pushed: bigger when the phone is held sideways.
+const stickR = () => (W > H ? 80 : 62);
+const stickGrab = () => stickR() * 2.4; // a touch this close to a stick's centre grabs it
 const AUTO_AIM_RANGE = 520;  // the fire stick auto-aims at targets this close
 
-// Where the sticks sit (game units).
-const moveStickPos = () => ({ x: STICK_R + 50, y: H - STICK_R - 60 });
-const fireStickPos = () => ({ x: W - STICK_R - 50, y: H - STICK_R - 60 });
+// Where the sticks sit (game units): in from the corners, where thumbs rest comfortably.
+function moveStickPos() {
+  const r = stickR();
+  return W > H ? { x: r + 100, y: H - r - 70 } : { x: r + 70, y: H - r - 110 };
+}
+function fireStickPos() {
+  const m = moveStickPos();
+  return { x: W - m.x, y: m.y }; // the mirror image of the move stick
+}
 let touchMode = matchMedia('(pointer: coarse)').matches; // switches on at the first touch anyway
 
 addEventListener('keydown', e => {
@@ -52,8 +59,9 @@ cv.addEventListener('pointerdown', e => {
   const m = moveStickPos(), f = fireStickPos();
   const dm = Math.hypot(p.x - m.x, p.y - m.y), df = Math.hypot(p.x - f.x, p.y - f.y);
   const stick = c => ({ id: e.pointerId, ox: c.x, oy: c.y, x: p.x, y: p.y });
-  if (!touch.move && dm < STICK_GRAB && dm <= df) touch.move = stick(m);
-  else if (!touch.aim && df < STICK_GRAB) touch.aim = stick(f);
+  const grab = stickGrab();
+  if (!touch.move && dm < grab && dm <= df) touch.move = stick(m);
+  else if (!touch.aim && df < grab) touch.aim = stick(f);
   else return;
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
 });
@@ -82,7 +90,8 @@ function resetTouch() {
 // Stick position as a vector of length 0..1 (0 inside the dead zone).
 function stickVector(s) {
   if (!s) return { x: 0, y: 0, mag: 0 };
-  const dx = (s.x - s.ox) / STICK_R, dy = (s.y - s.oy) / STICK_R;
+  const R = stickR();
+  const dx = (s.x - s.ox) / R, dy = (s.y - s.oy) / R;
   const mag = Math.min(1, Math.hypot(dx, dy));
   if (mag < STICK_DEADZONE) return { x: 0, y: 0, mag: 0 };
   const len = Math.hypot(dx, dy);
@@ -140,18 +149,19 @@ function drawTouchControls(camX = 0, camY = 0) {
   }
   for (const [s, c, isFire] of [[touch.move, moveStickPos(), false], [touch.aim, fireStickPos(), true]]) {
     const v = stickVector(s);
-    const kx = s ? c.x + Math.max(-1, Math.min(1, (s.x - c.x) / STICK_R)) * STICK_R : c.x;
-    const ky = s ? c.y + Math.max(-1, Math.min(1, (s.y - c.y) / STICK_R)) * STICK_R : c.y;
+    const R = stickR();
+    const kx = s ? c.x + Math.max(-1, Math.min(1, (s.x - c.x) / R)) * R : c.x;
+    const ky = s ? c.y + Math.max(-1, Math.min(1, (s.y - c.y) / R)) * R : c.y;
     ctx.globalAlpha = s ? 0.5 : 0.3;
     ctx.fillStyle = '#0006';
-    ctx.beginPath(); ctx.arc(c.x, c.y, STICK_R, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = isFire ? GUNS[player.gun].color : '#fff'; ctx.lineWidth = 3;
     ctx.stroke();
     ctx.globalAlpha = s ? 0.8 : 0.45;
     ctx.fillStyle = isFire ? GUNS[player.gun].color : '#fff';
-    ctx.beginPath(); ctx.arc(kx, ky, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(kx, ky, R * 0.43, 0, Math.PI * 2); ctx.fill();
     ctx.globalAlpha = s ? 1 : 0.7;
-    ctx.fillStyle = '#111'; ctx.font = 'bold 13px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#111'; ctx.font = `bold ${Math.round(R * 0.22)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (isFire) ctx.fillText(s && v.mag === 0 && touch.target ? 'AUTO' : 'FIRE', kx, ky);
   }
   ctx.globalAlpha = 1;

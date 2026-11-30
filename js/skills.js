@@ -8,7 +8,7 @@
 //   Bear   Hibernate     curl up: almost no damage, and heal
 //   Frog   Leap          jump where you aim, splash on landing
 //   Panda  Bamboo Bloat  full gas and free shots
-//   Fox    Sly Sneak     nearly invisible
+//   Fox    Sly Sneak     invisible to enemies
 //   Bunny  Carrot Toss   a carrot that bursts into a fart cloud
 //   Cow    Stampede      charge and knock everyone aside
 //
@@ -185,11 +185,11 @@ function drawFxAura(bits, x, y) {
 }
 
 // How to draw a player with these skills going: see-through when sneaking, lifted when leaping.
-// Others: seeing someone else (sneakers almost vanish for them).
+// isMe: drawing yourself (a sneaking Fox vanishes completely for everyone else).
 function fxLook(bits, leap, isMe) {
   const sneaking = bits & FX_BITS.sneak;
   return {
-    alpha: sneaking ? (isMe ? 0.4 : 0.1) : 1,
+    alpha: sneaking ? (isMe ? 0.4 : 0) : 1, // invisible to everyone else (you see a ghost of yourself)
     hideLabel: !!(sneaking && !isMe),
     lift: leap ? leapHeight(leap) * 40 : (bits & FX_BITS.leap ? 25 : 0),
   };
@@ -207,7 +207,7 @@ function fxSpin(animal, dash, bits) {
 
 function skillRect() {
   // touch screens: up and to the left of the fire stick, where the right thumb can reach it
-  if (touchMode) { const f = fireStickPos(); return { x: f.x - STICK_R - 92, y: f.y - 100, w: 72, h: 72 }; }
+  if (touchMode) { const f = fireStickPos(); return { x: f.x - stickR() - 92, y: f.y - stickR() - 40, w: 72, h: 72 }; }
   const lift = W < 700 ? 50 : 0; // same lift as the gas gauge
   return { x: W - 136, y: H - 190 - lift, w: 72, h: 72 };
 }
