@@ -1,4 +1,5 @@
-// Fart clouds: lingering gas that damages enemies standing in it.
+// Fart clouds: lingering gas that hurts whoever stands in it (Classic: classic/enemies.js;
+// multiplayer: the host). This file shapes, spawns, drifts and draws them.
 let clouds = [];
 
 // drift: false keeps the puff still (multiplayer, so everyone sees it in the same place)
@@ -32,20 +33,21 @@ function fanPuffs(x, y, ang, spread, cfg) {
 function blobPuffs(x, y, cfg) {
   const puffs = [{ x, y, r: cfg.radius * 1.2 }];
   for (let i = 1; i < cfg.count; i++) {
-    const a = Math.random() * Math.PI * 2;
+    const a = Math.random() * TAU;
     const d = Math.sqrt(Math.random()) * cfg.reach;
     puffs.push({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: cfg.radius * (0.7 + Math.random() * 0.5) });
   }
   return puffs;
 }
 
-function fartFan(x, y, ang, spread, cfg) {
-  for (const p of fanPuffs(x, y, ang, spread, cfg)) spawnCloud(p.x, p.y, p.r, cfg);
+// Puffs [{x, y, r}] become clouds lasting cfg.duration and hurting cfg.dps.
+function addPuffs(puffs, cfg, drift = true) {
+  for (const p of puffs) spawnCloud(p.x, p.y, p.r, cfg, drift);
+  capList(clouds, 400);
 }
 
-function fartBlob(x, y, cfg) {
-  for (const p of blobPuffs(x, y, cfg)) spawnCloud(p.x, p.y, p.r, cfg);
-}
+const fartFan = (x, y, ang, spread, cfg) => addPuffs(fanPuffs(x, y, ang, spread, cfg), cfg);
+const fartBlob = (x, y, cfg) => addPuffs(blobPuffs(x, y, cfg), cfg);
 
 function updateClouds(dt) {
   for (const c of clouds) {
@@ -54,24 +56,6 @@ function updateClouds(dt) {
     c.r += (c.maxR - c.r) * Math.min(1, dt * 6);
   }
   clouds = clouds.filter(c => c.life > 0);
-}
-
-// Each enemy takes damage from the strongest cloud it's standing in.
-// (Overlapping puffs don't stack, otherwise a shotgun fan would melt everything.)
-function applyGasDamage(dt) {
-  for (const e of enemies) {
-    let dps = 0;
-    for (const c of clouds) {
-      if (Math.hypot(e.x - c.x, e.y - c.y) < c.r + e.r * 0.5) dps = Math.max(dps, c.dps);
-    }
-    if (dps > 0) {
-      e.hp -= dps * dt;
-      e.gasDmg = (e.gasDmg || 0) + dps * dt; // show gas damage in green chunks, not every frame
-      if (e.gasDmg >= 10) { addDamageNumber(e.x, e.y - e.r, e.gasDmg, '#c8e65a'); e.gasDmg = 0; }
-      e.gassed = 0.15;
-      if (Math.random() < dt * 0.8) addFloater(e.x, e.y - e.r - 6, '🤢', '#fff');
-    }
-  }
 }
 
 function drawClouds() {
@@ -87,8 +71,7 @@ function drawClouds() {
       g.addColorStop(0, `rgba(170, 190, 60, ${0.38 * fade})`);
       g.addColorStop(0.6, `rgba(140, 160, 50, ${0.22 * fade})`);
       g.addColorStop(1, 'rgba(120, 140, 40, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(c.x + ox, c.y + oy, r, 0, Math.PI * 2); ctx.fill();
+      circle(c.x + ox, c.y + oy, r, g);
     }
   }
 }

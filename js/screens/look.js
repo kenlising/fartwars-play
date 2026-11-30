@@ -6,8 +6,7 @@ let lookOnClose = null;    // extra work when the screen closes (the lobby tells
 function openLook(returnTo, onClose = null) {
   lookReturn = returnTo;
   lookOnClose = onClose;
-  resetTouch();
-  mouse.down = false;
+  releaseAll();
   state = 'look';
 }
 
@@ -32,43 +31,30 @@ function lookLayout() {
 }
 
 function drawLook() {
-  applyViewTransform();
-  ctx.fillStyle = '#121318'; ctx.fillRect(0, 0, W, H);
+  clearScreen();
   drawSoundIndicator();
   const L = lookLayout();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillStyle = '#fff';
-  ctx.font = 'bold 30px system-ui';
+  textStyle(30, '#fff', { bold: true, align: 'center', base: 'bottom' });
   ctx.fillText('Choose your animal', W / 2, L.y0 - 20, W - 20);
 
   const t = performance.now() / 1000;
   L.cards.forEach((c, i) => {
     const picked = i === myAnimal;
-    ctx.fillStyle = picked ? '#3a3d26' : '#1e2027';
-    ctx.fillRect(c.x, c.y, c.w, c.h);
-    ctx.strokeStyle = picked ? '#d4dc5a' : '#333';
-    ctx.lineWidth = picked ? 3 : 1;
-    ctx.strokeRect(c.x, c.y, c.w, c.h);
-    const r = c.w * 0.22;
+    drawFrame(c, picked ? { fill: '#3a3d26', stroke: '#d4dc5a', width: 3 } : { fill: '#1e2027', stroke: '#333', width: 1 });
     ctx.save();
     ctx.translate(c.x + c.w / 2, c.y + c.h * 0.5);
-    drawAnimal(i, r, picked ? t * 2 : Math.PI / 2); // the picked one looks around
+    drawAnimal(i, c.w * 0.22, picked ? t * 2 : Math.PI / 2); // the picked one looks around
     ctx.restore();
-    ctx.fillStyle = picked ? '#fff' : '#bbb';
-    ctx.font = `${picked ? 'bold ' : ''}${Math.max(11, Math.min(15, c.w * 0.14))}px system-ui`;
-    ctx.textBaseline = 'bottom';
+    textStyle(Math.max(11, Math.min(15, c.w * 0.14)), picked ? '#fff' : '#bbb', { bold: picked, align: 'center', base: 'bottom' });
     ctx.fillText(ANIMALS[i].name, c.x + c.w / 2, c.y + c.h - 4, c.w - 6);
   });
 
   // what the chosen animal's skill does
-  const sk = ANIMALS[myAnimal].skill;
-  ctx.textBaseline = 'top'; ctx.font = '15px system-ui';
-  ctx.fillStyle = sk ? '#c8e65a' : '#888';
-  ctx.fillText(sk ? `Skill: ${sk.name}. ${sk.desc} (every ${sk.cooldown}s)` : 'No special skill yet',
-               W / 2, L.skillY, W - 20);
+  const sk = mySkill();
+  textStyle(15, sk ? '#c8e65a' : '#888', { align: 'center' });
+  ctx.fillText(sk ? `Skill: ${sk.name}. ${sk.desc} (every ${sk.cooldown}s)` : 'No special skill yet', W / 2, L.skillY, W - 20);
 
-  ctx.fillStyle = '#d4dc5a'; ctx.fillRect(L.done.x, L.done.y, L.done.w, L.done.h);
-  ctx.fillStyle = '#111'; ctx.font = 'bold 18px system-ui'; ctx.textBaseline = 'middle';
-  ctx.fillText(`Done: play as ${ANIMALS[myAnimal].name}`, W / 2, L.done.y + L.done.h / 2, L.done.w - 10);
+  drawButton(L.done, `Done: play as ${ANIMALS[myAnimal].name}`, '#d4dc5a', { size: 18 });
 }
 
 function lookTap(x, y) {

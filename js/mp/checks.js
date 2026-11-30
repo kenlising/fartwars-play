@@ -31,4 +31,5 @@ function checkSnapshot(s) {
   };
 }
 
-const checkPuffs = v => chk.list(v, 40).filter(Array.isArray).map(p => [WX(p[0]), WY(p[1]), chk.num(p[2], 1, 200, 30)]);
+// Gas puffs [[x, y, r], ...] as [{ x, y, r }].
+const checkPuffs = v => chk.list(v, 40).filter(Array.isArray).map(p => ({ x: WX(p[0]), y: WY(p[1]), r: chk.num(p[2], 1, 200, 30) }));

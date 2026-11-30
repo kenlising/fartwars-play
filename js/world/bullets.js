@@ -1,0 +1,31 @@
+// Fart shots in flight: moving them, their gassy trails, and drawing them.
+// Classic decides what they hit (classic/weapons.js); in multiplayer the host does.
+let bullets = [];
+
+function updateBullets(dt) {
+  for (const b of bullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (Math.random() < (b.rocket ? 1 : 0.3)) { // gassy trail
+      particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30,
+                       life: b.rocket ? 0.5 : 0.25, color: b.rocket ? '#b09050' : b.color });
+    }
+  }
+}
+
+function drawBullets() {
+  for (const b of bullets) {
+    if (b.rocket) { // a stubby brown rocket
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.atan2(b.vy, b.vx));
+      box(-10, -5, 18, 10, '#7a5a30');
+      circle(8, 0, 5, '#c9b04a');
+      ctx.restore();
+    } else { // a little puff of gas
+      circle(b.x, b.y, 4, b.color);
+      ctx.globalAlpha = 0.4;
+      circle(b.x - b.vx * 0.012, b.y - b.vy * 0.012, 3, b.color);
+      ctx.globalAlpha = 1;
+    }
+  }
+}

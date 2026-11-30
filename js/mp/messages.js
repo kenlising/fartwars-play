@@ -1,7 +1,4 @@
 // Multiplayer: handling messages.
-
-// The skill effects the host can announce (anything else is ignored).
-const SKILL_EVENTS = ['roll', 'stampede', 'stink', 'nine', 'saved', 'fetch', 'hibernate', 'leap', 'land', 'bamboo', 'sneak', 'carrot', 'carrotHit'];
 //   - host side: what players send the host (joining, controls, renames)
 //   - every player: what the host sends (snapshots and events)
 // Data from the host is cleaned by checks.js before it is used here.
@@ -88,6 +85,11 @@ function onSnapshot(s) {
   pickups = s.gn.map(([x, y, g]) => ({ x, y, type: 'gun', gun: g, t: 99 }));
 }
 
+// The gas clouds that come with an event (shotgun fan, explosion, skill), checked first.
+function eventClouds(e) {
+  addPuffs(checkPuffs(e.puffs), { duration: chk.num(e.dur, 0, 20), dps: chk.num(e.dps, 0, 500) }, false);
+}
+
 function onScreen(x, y) {
   return x > mp.camX - 100 && x < mp.camX + viewW() + 100 && y > mp.camY - 100 && y < mp.camY + viewH() + 100;
 }
@@ -103,7 +105,7 @@ function onEvent(e) {
                        life: chk.num(b[5], 0, 3), color: g.color, rocket: g.rocket || null, hit: new Set(),
                        mine, dmg: g.dmg }); // for damage numbers
       }
-      if (bullets.length > 500) bullets.splice(0, bullets.length - 500);
+      capList(bullets, 500);
       if (!list.length) break;
       const x = WX(list[0][1]), y = WY(list[0][2]);
       const now = performance.now();
@@ -126,22 +128,11 @@ function onEvent(e) {
     }
     case 'fan':
     case 'boom': {
-      const dur = chk.num(e.dur, 0, 20), dps = chk.num(e.dps, 0, 500);
-      for (const [x, y, r] of checkPuffs(e.puffs)) spawnCloud(x, y, r, { duration: dur, dps }, false);
-      if (clouds.length > 400) clouds.splice(0, clouds.length - 400);
+      eventClouds(e);
       if (e.k === 'fan') break;
       bullets = bullets.filter(b => b.id !== e.b);
       const x = WX(e.x), y = WY(e.y);
-      if (onScreen(x, y)) {
-        addShake(18);
-        addRing(x, y, chk.num(e.r, 10, 400, 120), '#d8c060');
-        burst(x, y, '#ffcc55', 30, 400);
-        burst(x, y, '#8a6a3a', 30, 300);
-        burst(x, y, '#a8c040', 30, 250);
-        addFloater(x, y - 20, 'BRAAAP!', '#ffe082');
-        sfx.explosion();
-        buzz(50);
-      }
+      if (onScreen(x, y)) explosionEffects(x, y, chk.num(e.r, 10, 400, 120));
       break;
     }
     case 'kill': {
@@ -163,33 +154,26 @@ function onEvent(e) {
     case 'skill': { // an animal skill going off (the host has checked it)
       if (!SKILL_EVENTS.includes(e.s)) break;
       const kind = e.s, x = WX(e.x), y = WY(e.y);
-      const dur = chk.num(e.dur, 0, 20), dps = chk.num(e.dps, 0, 500);
-      for (const [px, py, r] of checkPuffs(e.puffs)) spawnCloud(px, py, r, { duration: dur, dps }, false);
-      if (clouds.length > 400) clouds.splice(0, clouds.length - 400);
+      eventClouds(e);
       if (kind === 'carrot') throwCarrot(x, y, WX(e.tx), WY(e.ty), chk.num(e.t, 0.05, 3, 0.5)); // for show
-      if (mine || onScreen(x, y)) { skillEffects(kind, x, y); sfx.skill(kind); }
+      if (mine || onScreen(x, y)) skillMoment(kind, x, y);
       break;
     }
     case 'push': // a charging Cow knocked us aside (we move ourselves, so we apply it)
       if (e.v === mp.myId && mp.me.alive) {
-        mp.me.x = clamp(mp.me.x + chk.num(e.dx, -400, 400), PLAYER.radius, MULTIPLAYER.world.w - PLAYER.radius);
-        mp.me.y = clamp(mp.me.y + chk.num(e.dy, -400, 400), PLAYER.radius, MULTIPLAYER.world.h - PLAYER.radius);
+        moveBy(mp.me, chk.num(e.dx, -400, 400), chk.num(e.dy, -400, 400), MULTIPLAYER.world.w, MULTIPLAYER.world.h);
         addShake(10); sfx.hurt();
       }
       break;
-    case 'eat': {
-      const x = WX(e.x), y = WY(e.y), f = FOODS[chk.int(e.f, 0, FOODS.length - 1)];
-      burst(x, y, '#a8c040', 14, 160);
-      if (mine) { sfx.eat(); addFloater(x, y - 20, `${f.name}! +gas`, '#c8e65a'); }
+    case 'eat':
+      eatEffects(WX(e.x), WY(e.y), FOODS[chk.int(e.f, 0, FOODS.length - 1)], mine);
       break;
-    }
     case 'gun':
       if (mine) {
         const g = GUN(e.g);
-        player.gun = g;
         player.owned[g] = true;
-        sfx.gunPickup();
-        addFloater(mp.me.x, mp.me.y - 30, `Got the ${GUNS[g].name}!`, GUNS[g].color);
+        player.gun = g;
+        gotGunEffects(mp.me.x, mp.me.y, g);
       }
       break;
     case 'start':

@@ -1,5 +1,6 @@
 // Multiplayer: animal skills, as decided by the host (the match referee).
-// Shared helpers (timers, dash, leap, landing spots) are in js/skills.js; numbers in config.js.
+// Shared rules (timers, healing, fetching, damage changes) are in skills/skills.js, the moves
+// in shared/motion.js, and the numbers in config.js.
 //
 // Players only tell the host "I pressed my skill"; the host checks the cooldown, makes the
 // clouds, deals the damage and tells everyone with a 'skill' event. Players move themselves,
@@ -7,15 +8,15 @@
 //
 // createHostSkills(h) takes what it needs from host.js:
 //   h.S (match state)  h.emit(event)  h.damage(victim, amount, attackerId)
-//   h.addClouds(puffs, cloudCfg, ownerId)  h.r1(number)  h.WW / h.WH (arena size)
+//   h.addClouds(puffs, cloudCfg, ownerId)  h.WW / h.WH (arena size)
 function createHostSkills(h) {
-  const { S, emit, r1 } = h;
+  const { S, emit, WW, WH } = h;
   const carrots = []; // Bunny carrots in the air: { x, y, t, owner, sk }
-  const skillOf = p => (ANIMALS[p.animal] || {}).skill || null;
 
-  // Tell everyone a skill went off (they show the effect and play the sound).
-  const announce = (p, s, extra = {}) => emit({ k: 'skill', p: p.id, s, x: r1(p.x), y: r1(p.y), ...extra });
-  const cloudEvent = (puffs, c) => ({ puffs, dur: c.duration, dps: c.dps });
+  // Tells everyone a skill went off at (x, y) (they show the effect and play the sound).
+  const announce = (p, s, extra = {}, x = p.x, y = p.y) => emit({ k: 'skill', p: p.id, s, x: r1(x), y: r1(y), ...extra });
+  // A fart cloud from player `owner` at (x, y), ready to announce.
+  const blob = (x, y, cfg, owner) => cloudEvent(h.addClouds(blobPuffs(x, y, cfg), cfg, owner), cfg);
 
   // Damages every other living player within `radius` of (x, y).
   function hurtNear(x, y, radius, dmg, ownerId) {
@@ -24,137 +25,99 @@ function createHostSkills(h) {
     }
   }
 
+  // A skill landing at (x, y): hurts players nearby and leaves a fart cloud (Frog, Bunny).
+  function splash(owner, x, y, sk, kind) {
+    hurtNear(x, y, sk.radius, sk.dmg, owner.id);
+    announce(owner, kind, blob(x, y, sk.cloud, owner.id), x, y);
+  }
+
   function useSkill(p) {
-    const sk = skillOf(p);
+    const sk = skillOf(p.animal);
     // the cooldown is enforced here, not by players (with half a second of slack for network delay)
     if (!sk || !p.alive || p.skillCd > 0.5) return;
     p.skillCd = sk.cooldown;
     const fx = p.fx;
+    let extra = {};
     switch (sk.kind) {
-      case 'roll':
-        fx.dash = { t: sk.dur, kind: 'roll', puffT: 0, hit: new Set() };
-        announce(p, 'roll');
-        break;
-      case 'stampede': {
-        fx.dash = { t: sk.dur, kind: 'stampede', puffT: 0, hit: new Set() };
-        const puffs = h.addClouds(blobPuffs(p.x, p.y, sk.cloud), sk.cloud, p.id); // left behind
-        announce(p, 'stampede', cloudEvent(puffs, sk.cloud));
-        break;
-      }
-      case 'stink': {
-        const puffs = h.addClouds(blobPuffs(p.x, p.y, sk.cloud), sk.cloud, p.id);
-        announce(p, 'stink', cloudEvent(puffs, sk.cloud));
-        break;
-      }
-      case 'nine': fx.nine = sk.dur; announce(p, 'nine'); break;
-      case 'fetch': fx.fetch = sk.dur; announce(p, 'fetch'); break;
-      case 'hibernate': fx.hib = sk.dur; p.fire = false; announce(p, 'hibernate'); break;
-      case 'bamboo': p.gas = PLAYER.maxGas; fx.free = sk.dur; announce(p, 'bamboo'); break;
-      case 'sneak': fx.sneak = sk.dur; announce(p, 'sneak'); break;
+      case 'roll':      fx.dash = { t: sk.dur, kind: 'roll', puffT: 0, hit: new Set() }; break;
+      case 'stampede':  fx.dash = { t: sk.dur, kind: 'stampede', puffT: 0, hit: new Set() }; extra = blob(p.x, p.y, sk.cloud, p.id); break;
+      case 'stink':     extra = blob(p.x, p.y, sk.cloud, p.id); break;
+      case 'nine':      fx.nine = sk.dur; break;
+      case 'fetch':     fx.fetch = sk.dur; break;
+      case 'hibernate': fx.hib = sk.dur; p.fire = false; break;
+      case 'bamboo':    p.gas = PLAYER.maxGas; fx.free = sk.dur; break;
+      case 'sneak':     fx.sneak = sk.dur; break;
       case 'leap': {
         // lands where the player's screen says, if that's within jumping range; otherwise where they aimed
         const w = p.leapTo;
         const to = w && Math.hypot(w.x - p.x, w.y - p.y) <= sk.range + 40
-          ? landingSpot(w.x, w.y, w.x, w.y, 0, h.WW, h.WH)
-          : landingSpot(p.x, p.y, p.tx, p.ty, sk.range, h.WW, h.WH);
+          ? landingSpot(w.x, w.y, w.x, w.y, 0, WW, WH)
+          : landingSpot(p.x, p.y, p.tx, p.ty, sk.range, WW, WH);
         fx.leap = { t: sk.dur, x1: to.x, y1: to.y };
-        announce(p, 'leap');
         break;
       }
       case 'carrot': {
-        const to = landingSpot(p.x, p.y, p.tx, p.ty, sk.range, h.WW, h.WH);
-        carrots.push({ x: to.x, y: to.y, t: sk.dur, owner: p.id, sk });
-        announce(p, 'carrot', { tx: r1(to.x), ty: r1(to.y), t: sk.dur });
+        const to = landingSpot(p.x, p.y, p.tx, p.ty, sk.range, WW, WH);
+        carrots.push({ x: to.x, y: to.y, t: sk.dur, owner: p, sk });
+        extra = { tx: r1(to.x), ty: r1(to.y), t: sk.dur };
         break;
       }
     }
+    announce(p, sk.kind, extra);
   }
 
   function update(dt) {
     for (const p of S.players.values()) {
-      p.skillCd -= dt;
-      const fx = p.fx, sk = skillOf(p);
-      tickFx(fx, dt);
-      if (!p.alive || !sk) { p.fx = newFx(); continue; }
-
-      if (fx.hib > 0) p.hp = Math.min(PLAYER.maxHp, p.hp + sk.heal / sk.dur * dt); // Bear naps and heals
-
-      if (fx.fetch > 0) { // Dog: nearby food and guns fly to you
-        fx.fetch -= dt;
-        for (const it of [...S.foods, ...S.guns]) {
-          const dx = p.x - it.x, dy = p.y - it.y, d = Math.hypot(dx, dy);
-          if (d > 4 && d < sk.radius) { const step = Math.min(d, sk.speed * dt); it.x += dx / d * step; it.y += dy / d * step; }
-        }
-      }
+      const sk = skillOf(p.animal);
+      if (!p.alive || !sk) { p.skillCd -= dt; p.fx = newFx(); continue; }
+      skillTick(p, sk, dt, [...S.foods, ...S.guns]); // timers, Bear healing, Dog fetching
+      const fx = p.fx;
 
       if (fx.dash) {
         const dash = fx.dash;
         dash.t -= dt;
         if (dash.kind === 'roll') { // Pig: fart trail
-          dash.puffT -= dt;
-          if (dash.puffT <= 0) {
+          if ((dash.puffT -= dt) <= 0) {
             dash.puffT = sk.every;
             const c = sk.cloud;
             emit({ k: 'fan', ...cloudEvent(h.addClouds([{ x: p.x, y: p.y, r: c.radius }], c, p.id), c) });
           }
-        } else { // Cow: knock aside everyone it runs into (once each)
-          for (const v of S.players.values()) {
-            if (v === p || !v.alive || dash.hit.has(v.id)) continue;
-            const dx = v.x - p.x, dy = v.y - p.y, d = Math.hypot(dx, dy);
-            if (d > PLAYER.radius * 2 + 6) continue;
-            dash.hit.add(v.id);
-            h.damage(v, sk.dmg, p.id);
-            const ux = d > 0 ? dx / d : 1, uy = d > 0 ? dy / d : 0;
-            const pdx = r1(ux * sk.push), pdy = r1(uy * sk.push);
-            v.x = Math.max(PLAYER.radius, Math.min(h.WW - PLAYER.radius, v.x + pdx));
-            v.y = Math.max(PLAYER.radius, Math.min(h.WH - PLAYER.radius, v.y + pdy));
-            emit({ k: 'push', v: v.id, dx: pdx, dy: pdy, x: r1(v.x), y: r1(v.y) }); // the victim moves themselves
-          }
-        }
+        } else stampedeHits(p, dash, sk);
         if (dash.t <= 0) fx.dash = null;
       }
 
-      if (fx.leap) { // Frog: splash on landing
-        fx.leap.t -= dt;
-        if (fx.leap.t <= 0) {
-          const { x1, y1 } = fx.leap;
-          fx.leap = null;
-          hurtNear(x1, y1, sk.radius, sk.dmg, p.id);
-          const puffs = h.addClouds(blobPuffs(x1, y1, sk.cloud), sk.cloud, p.id);
-          emit({ k: 'skill', p: p.id, s: 'land', x: r1(x1), y: r1(y1), ...cloudEvent(puffs, sk.cloud) });
-        }
+      if (fx.leap && (fx.leap.t -= dt) <= 0) { // Frog: splash on landing
+        const { x1, y1 } = fx.leap;
+        fx.leap = null;
+        splash(p, x1, y1, sk, 'land');
       }
     }
 
     // Bunny carrots landing
-    for (const c of carrots) {
-      c.t -= dt;
-      if (c.t > 0) continue;
-      hurtNear(c.x, c.y, c.sk.radius, c.sk.dmg, c.owner);
-      const puffs = h.addClouds(blobPuffs(c.x, c.y, c.sk.cloud), c.sk.cloud, c.owner);
-      emit({ k: 'skill', p: c.owner, s: 'carrotHit', x: r1(c.x), y: r1(c.y), ...cloudEvent(puffs, c.sk.cloud) });
-    }
+    for (const c of carrots) if ((c.t -= dt) <= 0) splash(c.owner, c.x, c.y, c.sk, 'carrotHit');
     for (let i = carrots.length - 1; i >= 0; i--) if (carrots[i].t <= 0) carrots.splice(i, 1);
   }
 
-  // Damage to player v, changed by their skill. Returns how much damage actually happens.
-  function adjustDamage(v, amount) {
-    const fx = v.fx, sk = skillOf(v);
-    if (!sk) return amount;
-    if (fx.leap) return 0;                       // Frog in the air
-    if (fx.hib > 0) amount *= sk.taken;          // Bear hibernating
-    if (fx.nine > 0 && v.hp - amount <= 0) {     // Cat: stay on 1 health
-      fx.nine = 0;
-      emit({ k: 'skill', p: v.id, s: 'saved', x: r1(v.x), y: r1(v.y) });
-      return Math.max(0, v.hp - 1);
+  // Cow: knocks aside everyone it runs into (once each). The victim moves themselves.
+  function stampedeHits(p, dash, sk) {
+    for (const v of S.players.values()) {
+      if (v === p || !v.alive || dash.hit.has(v.id)) continue;
+      const dx = v.x - p.x, dy = v.y - p.y, d = Math.hypot(dx, dy);
+      if (d > PLAYER.radius * 2 + 6) continue;
+      dash.hit.add(v.id);
+      h.damage(v, sk.dmg, p.id);
+      const pdx = r1((d > 0 ? dx / d : 1) * sk.push), pdy = r1((d > 0 ? dy / d : 0) * sk.push);
+      moveBy(v, pdx, pdy, WW, WH);
+      emit({ k: 'push', v: v.id, dx: pdx, dy: pdy, x: r1(v.x), y: r1(v.y) });
     }
-    return amount;
   }
 
   return {
-    useSkill, update, adjustDamage,
-    canFire: p => !(p.fx.hib > 0),                          // Bear can't shoot while napping
-    shotCost: (p, g) => (p.fx.free > 0 ? 0 : g.cost),       // Panda shoots for free
+    useSkill, update,
+    // damage to player v after their skill has its say (Frog in the air, Bear napping, Cat's Nine Lives)
+    adjustDamage: (v, amount) => skillDamage(v, skillOf(v.animal), amount, () => announce(v, 'saved')),
+    canFire: p => canFire(p.fx),
+    shotCost: (p, g) => shotCost(p.fx, g),
     bits: p => fxBits(p.fx),
   };
 }

@@ -17,6 +17,9 @@
 // This file has no drawing or networking in it. createHost(out, opts) takes one
 // function, out(toId, message), where toId null means "send to everyone", and
 // opts { quick: boolean } (quick play starts by itself).
+// The gas clouds part of an event: puffs (as addClouds returns them) and how they hurt.
+const cloudEvent = (puffs, cfg) => ({ puffs, dur: cfg.duration, dps: cfg.dps });
+
 function createHost(out, opts = {}) {
   const M = MULTIPLAYER;
   const WW = M.world.w, WH = M.world.h;
@@ -30,17 +33,11 @@ function createHost(out, opts = {}) {
     events: [],
   };
 
-  const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
-  const r1 = v => Math.round(v * 10) / 10;
   const emit = e => S.events.push(e);
   // animal skills (js/mp/host-skills.js); damage and addClouds are defined below
-  const skills = createHostSkills({ S, emit, r1, WW, WH, damage: (...a) => damage(...a), addClouds: (...a) => addClouds(...a) });
-
-  function cleanName(name) {
-    const s = String(name || '').replace(/[^\p{L}\p{N} _\-!?.']/gu, '').trim().slice(0, 16);
-    return s || 'Farter';
-  }
+  const skills = createHostSkills({ S, emit, WW, WH, damage: (...a) => damage(...a), addClouds: (...a) => addClouds(...a) });
+  const cleanName = name => cleanPlayerName(name) || 'Farter'; // the same cleaning as mp/names.js
 
   function freeColor() {
     const used = new Set([...S.players.values()].map(p => p.color));
@@ -61,22 +58,18 @@ function createHost(out, opts = {}) {
 
   function respawn(p) {
     const s = spawnPoint();
-    Object.assign(p, {
-      x: s.x, y: s.y, tx: s.x, ty: s.y,
-      alive: true, hp: PLAYER.maxHp, gas: PLAYER.maxGas,
-      gun: 0, owned: GUNS.map((g, i) => i === 0), cd: 0.3,
+    Object.assign(p, newLoadout(), {
+      x: s.x, y: s.y, tx: s.x, ty: s.y, alive: true, cd: 0.3,
       protect: M.spawnProtection, respawnT: 0, fx: newFx(),
     });
     p.damagers.clear();
     p.spawnSeq++;
   }
 
-  const animalOf = v => (Number.isInteger(v) && v >= 0 && v < ANIMALS.length ? v : 0);
-
   function addPlayer(id, name, animal) {
     if (S.players.has(id)) return S.players.get(id);
     const p = {
-      id, name: cleanName(name), color: freeColor(), animal: animalOf(animal),
+      id, name: cleanName(name), color: freeColor(), animal: cleanAnimal(animal),
       aim: 0, fire: false, score: 0, kills: 0, deaths: 0,
       damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
       skillSeq: 0, skillCd: 0, fx: newFx(), // animal skill (see host-skills.js)
@@ -107,7 +100,8 @@ function createHost(out, opts = {}) {
     const now = Date.now();
     if (!p || S.phase !== 'lobby' || now - p.lookAt < 250) return false;
     p.lookAt = now;
-    p.animal = animalOf(animal);
+    p.animal = cleanAnimal(animal);
+    p.fx = newFx(); // a skill still going belongs to the old animal (a napping Bear mustn't become a napping Frog)
     return true;
   }
 
@@ -129,8 +123,8 @@ function createHost(out, opts = {}) {
     if (p.owned[g]) p.gun = g;
     // ignore positions from before a respawn (they'd drag the player back to where they died)
     if (p.alive && d.sq === p.spawnSeq) {
-      p.x = clampN(num(d.x, p.x), PLAYER.radius, WW - PLAYER.radius);
-      p.y = clampN(num(d.y, p.y), PLAYER.radius, WH - PLAYER.radius);
+      p.x = inArenaX(num(d.x, p.x), WW);
+      p.y = inArenaY(num(d.y, p.y), WH);
     }
     // sk counts the player's skill presses; a higher number means a new press.
     // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
@@ -162,6 +156,7 @@ function createHost(out, opts = {}) {
     emit({ k: 'kill', killer: killerId, victim: v.id, assists, x: r1(v.x), y: r1(v.y) });
   }
 
+  // Gas puffs that hurt everyone but their owner. Returns them ready to send.
   function addClouds(puffs, cfg, owner) {
     for (const pf of puffs) S.clouds.push({ x: pf.x, y: pf.y, r: pf.r, life: cfg.duration, dps: cfg.dps, owner });
     return puffs.map(pf => [r1(pf.x), r1(pf.y), r1(pf.r)]);
@@ -173,22 +168,15 @@ function createHost(out, opts = {}) {
     if (!skills.canFire(p) || p.gas < cost) return;
     p.gas -= cost;
     p.cd = g.delay;
-    const ang = p.aim;
-    const mx = p.x + Math.cos(ang) * 26, my = p.y + Math.sin(ang) * 26;
-    const list = [];
-    for (let i = 0; i < g.pellets; i++) {
-      const a = ang + (Math.random() - 0.5) * g.spread;
-      const sp = g.speed * (g.pellets > 1 ? 0.85 + Math.random() * 0.3 : 1);
-      let life = g.life || 1.2;
-      if (g.rocket) life = Math.min(life, Math.max(0.05, Math.hypot(p.tx - mx, p.ty - my) / sp));
-      const b = { id: S.nextId++, owner: p.id, gun: p.gun, x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life };
+    const m = muzzle(p.x, p.y, p.aim);
+    const list = makeShots(g, m, p.aim, p.tx, p.ty).map(s => {
+      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun };
       S.bullets.push(b);
-      list.push([b.id, r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(life)]);
-    }
+      return [b.id, r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.life)];
+    });
     emit({ k: 'shot', p: p.id, g: p.gun, b: list });
     if (g.cloud && !g.rocket) {
-      const puffs = addClouds(fanPuffs(mx, my, ang, g.spread * 1.4, g.cloud), g.cloud, p.id);
-      emit({ k: 'fan', puffs, dur: g.cloud.duration, dps: g.cloud.dps });
+      emit({ k: 'fan', ...cloudEvent(addClouds(fanPuffs(m.x, m.y, p.aim, g.spread * 1.4, g.cloud), g.cloud, p.id), g.cloud) });
     }
   }
 
@@ -197,13 +185,11 @@ function createHost(out, opts = {}) {
     for (const v of S.players.values()) {
       if (!v.alive || v.id === b.owner) continue;
       const d = Math.hypot(v.x - b.x, v.y - b.y);
-      if (d < g.rocket.blastRadius + PLAYER.radius) {
-        damage(v, g.rocket.blastDmg * (1 - 0.5 * Math.min(1, d / g.rocket.blastRadius)), b.owner);
-      }
+      if (d < g.rocket.blastRadius + PLAYER.radius) damage(v, blastDamage(g.rocket, d), b.owner);
     }
-    const puffs = g.cloud ? addClouds(blobPuffs(b.x, b.y, g.cloud), g.cloud, b.owner) : [];
-    emit({ k: 'boom', b: b.id, x: r1(b.x), y: r1(b.y), r: g.rocket.blastRadius, puffs,
-           dur: g.cloud ? g.cloud.duration : 0, dps: g.cloud ? g.cloud.dps : 0 });
+    const c = g.cloud || { duration: 0, dps: 0 };
+    emit({ k: 'boom', b: b.id, x: r1(b.x), y: r1(b.y), r: g.rocket.blastRadius,
+           ...cloudEvent(g.cloud ? addClouds(blobPuffs(b.x, b.y, c), c, b.owner) : [], c) });
   }
 
   function updateBullets(dt) {
@@ -220,7 +206,7 @@ function createHost(out, opts = {}) {
           b.life = 0;
         }
       }
-      const outside = b.x < -50 || b.x > WW + 50 || b.y < -50 || b.y > WH + 50;
+      const outside = outsideArena(b.x, b.y, WW, WH);
       if (isRocket && !b.done && (b.life <= 0 || outside)) { explode(b); b.done = true; }
       if (outside) b.life = 0;
     }
@@ -232,13 +218,8 @@ function createHost(out, opts = {}) {
     for (const c of S.clouds) c.life -= dt;
     S.clouds = S.clouds.filter(c => c.life > 0);
     for (const v of S.players.values()) {
-      if (!v.alive) continue;
-      let best = null;
-      for (const c of S.clouds) {
-        if (c.owner === v.id) continue;
-        if (Math.hypot(v.x - c.x, v.y - c.y) < c.r + PLAYER.radius * 0.5 && (!best || c.dps > best.dps)) best = c;
-      }
-      if (best) damage(v, best.dps * dt, best.owner);
+      const c = v.alive && strongestCloud(v.x, v.y, PLAYER.radius, S.clouds, c => c.owner === v.id);
+      if (c) damage(v, c.dps * dt, c.owner);
     }
   }
 
@@ -248,18 +229,11 @@ function createHost(out, opts = {}) {
     return { x: 60 + Math.random() * (WW - 120), y: 60 + Math.random() * (WH - 120) };
   }
 
-  function pickFoodIndex() {
-    const total = FOODS.reduce((s, f) => s + f.weight, 0);
-    let roll = Math.random() * total;
-    for (let i = 0; i < FOODS.length; i++) { roll -= FOODS[i].weight; if (roll < 0) return i; }
-    return FOODS.length - 1;
-  }
-
   function updatePickups(dt) {
     S.foodT -= dt;
     if (S.foodT <= 0) {
       S.foodT = M.foodEvery;
-      if (S.foods.length < M.maxFood) S.foods.push({ ...randomSpot(), type: pickFoodIndex() });
+      if (S.foods.length < M.maxFood) S.foods.push({ ...randomSpot(), type: pickWeighted(FOODS) });
     }
     S.gunT -= dt;
     if (S.gunT <= 0) {

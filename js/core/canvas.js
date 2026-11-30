@@ -30,6 +30,16 @@ const viewZoom = () => (W > H && SCALE < 1 ? 1.3 : 1);
 const viewW = () => W / viewZoom();
 const viewH = () => H / viewZoom();
 
+// The camera: the top-left corner of what's on screen, in arena units, keeping (x, y) in
+// the middle of the screen. If the whole ww x wh arena fits on screen, it's centred instead.
+function followCamera(x, y, ww, wh) {
+  const vw = viewW(), vh = viewH();
+  return {
+    x: ww <= vw ? (ww - vw) / 2 : clamp(x - vw / 2, -30, ww - vw + 30),
+    y: wh <= vh ? (wh - vh) / 2 : clamp(y - vh / 2, -30, wh - vh + 30),
+  };
+}
+
 // Call at the start of every frame so drawing happens in game units.
 function applyViewTransform() {
   ctx.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, 0, 0);

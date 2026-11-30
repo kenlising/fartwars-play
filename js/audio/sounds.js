@@ -5,8 +5,7 @@
 
 const sfx = (() => {
   let actx = null, master = null, noiseBuf = null;
-  let muted = false;
-  try { muted = localStorage.getItem('fartwars-muted') === '1'; } catch (e) {}
+  let muted = store.get('fartwars-muted') === '1';
   const lastPlayed = {};
 
   // iPhones normally silence web audio when the ring/silent switch is on silent.
@@ -49,7 +48,7 @@ const sfx = (() => {
 
   function toggleMute() {
     muted = !muted;
-    try { localStorage.setItem('fartwars-muted', muted ? '1' : '0'); } catch (e) {}
+    store.set('fartwars-muted', muted ? '1' : '0');
   }
   addEventListener('keydown', e => {
     if (e.key.toLowerCase() === 'm' && !e.repeat) toggleMute();

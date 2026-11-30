@@ -13,35 +13,35 @@ Multiplayer needs the page served over the web (for example on GitHub Pages).
 
 ## Where things are
 
-The files are plain scripts that share globals, loaded in the order listed in
-`index.html`. Each file only uses things from files above it when it loads.
+The files are plain scripts that share globals (so the game also runs straight from disk),
+loaded in the order listed in `index.html`. While it loads, a file only uses things from
+files above it. Pieces used in more than one place live in `js/shared/`, so each thing is
+written once.
+
+| Folder | What's in it |
+|---|---|
+| `js/config.js` | **All the numbers to tweak**: guns, foods, animals, enemies, waves, sounds, multiplayer rules |
+| `js/shared/` | Shared building blocks, used by everything else (below) |
+| `js/core/` | Screen and scaling (`canvas.js`), keyboard, mouse and taps (`input.js`), thumbsticks and aim assist (`sticks.js`), the game loop (`loop.js`) |
+| `js/effects/` | Particles, shake, pop-up text and common moments like explosions (`effects.js`); damage numbers, deflating knockouts, kill streaks, hit-pause, phone buzz (`feel.js`) |
+| `js/audio/` | Fart sounds built from scratch (`fart-synth.js`) and playing everything, M mutes (`sounds.js`) |
+| `js/art/` | The 10 animals and facing their way (`animals.js`), the guns (`gun-art.js`) |
+| `js/world/` | What's in the arena in both modes: floor and draw order (`arena.js`), shots (`bullets.js`), gas clouds, food, pickups, carrots |
+| `js/skills/` | Animal skills: controls, timers and shared rules (`skills.js`), how they look (`skill-look.js`) |
+| `js/screens/` | The main menu (`menu.js`) and "Choose your animal" (`look.js`) |
+| `js/classic/` | Classic mode: the game flow (`game.js`), you, guns, enemies, items, skills, HUD and drawing |
+| `js/mp/` | Multiplayer (below) |
+
+### Shared building blocks (`js/shared/`)
 
 | File | What it does |
 |---|---|
-| `index.html` | The page, its security policy, and the script load order |
-| `css/style.css` | Full-screen canvas, no scrolling or zooming on phones |
-| `js/canvas.js` | Screen size and scaling (the game always sees at least 520×520 units) |
-| `js/input.js` | Keyboard, mouse, and the on-screen thumbsticks on phones |
-| `js/config.js` | **All the numbers to tweak**: guns, foods, animals, enemies, waves, sounds, multiplayer rules |
-| `js/effects.js` | Particles, screen shake, pop-up text |
-| `js/feel.js` | Damage numbers, deflating knockouts, kill-streak callouts, hit-pause, phone buzz |
-| `js/fart-synth.js` | Builds fart sounds from scratch |
-| `js/sounds.js` | Plays the recordings in `sounds/` plus the built farts; M mutes |
-| `js/player.js` | Classic: moving the player, switching weapons, drawing them |
-| `js/gun-art.js` | What the guns look like (held, on the ground, and on the weapon buttons) |
-| `js/weapons.js` | Firing, bullets and the Fartzooka's rockets |
-| `js/enemies.js` | Classic: enemy types and how they chase you |
-| `js/pickups.js` | Health packs and new guns that enemies drop |
-| `js/clouds.js` | Fart clouds and the damage they deal over time |
-| `js/food.js` | Gassy food that refills your gas gauge |
-| `js/animals.js` | Draws the 10 animals players can be, holding their gun |
-| `js/look.js` | The "Choose your animal" screen |
-| `js/skills.js` | Animal skills: controls (E / Shift / right-click / skill button), timers, moves, carrots, effects |
-| `js/skills-classic.js` | What each animal skill does in Classic |
-| `js/game.js` | The game's states (menu, playing, dead, multiplayer) and the main update |
-| `js/render.js` | Draws the classic game each frame |
-| `js/ui.js` | Main menu, HUD, weapon slots and the gas gauge |
-| `js/main.js` | Starts the game loop |
+| `util.js` | Numbers and angles, tap areas (`inside`), weighted random picks, safe saved settings (`store`) |
+| `draw.js` | Shapes (circle, ellipse, box, poly…), ground shadows, glows, bars, fonts and text that shrinks to fit |
+| `widgets.js` | Screens and buttons: backgrounds, buttons, edge labels, titles, text blocks, toasts |
+| `hud.js` | The HUD both modes show: health, gun slots, gas gauge, skill button, sound label |
+| `motion.js` | Walking, staying in the arena, facing the way you walk, dash and leap |
+| `rules.js` | Rules Classic and the multiplayer host share: starting loadout, shots, blast damage, gas |
 
 ### Multiplayer (`js/mp/`)
 
@@ -73,8 +73,9 @@ The files are plain scripts that share globals, loaded in the order listed in
 
 - **Balance** (damage, speed, gas cost, food value, match length, room size): `js/config.js`
 - **Animals**: colours and skill settings (cooldown, size, damage) are in `ANIMALS` in `js/config.js`;
-  the shapes are in `js/animals.js`. A new kind of skill needs code in `js/skills-classic.js`
-  (Classic) and `js/mp/host-skills.js` (multiplayer), plus its look in `js/skills.js`
+  the shapes are in `js/art/animals.js`. A new kind of skill needs code in `js/classic/skills.js`
+  (Classic) and `js/mp/host-skills.js` (multiplayer), plus its look in `js/skills/skill-look.js`
+- **Something used in two places**: put it in `js/shared/` and call it from both
 - **Sounds**: put the file in `sounds/` (no `#` in the name), then point to it in
   `SOUND_FILES` in `js/config.js`. Recordings not listed there are never published.
 

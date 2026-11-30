@@ -1,11 +1,11 @@
 // Drawing the players: an animal face (see ANIMALS in config.js) holding a fart gun.
 // The face stays upright and its eyes look where the player aims; the gun points at the aim.
 //
-// drawCharacter({ x, y, aim, gun, animal, flash, ring, spin, alpha, lift, facing })
+// drawCharacter({ x, y, aim, gun, animal, flash, outline, spin, alpha, lift, facing })
 //   animal: index into ANIMALS   flash: true while hurt (white flash)   spin: tumble angle (Pig roll)
 //   alpha: see-through (Fox sneak)   lift: height off the ground (Frog leap)
-//   facing: the way the animal walks (radians; its nose points that way, see updateFacing)
-//   ring:   outline colour, or null for none (multiplayer uses each player's colour,
+//   facing: the way the animal walks (radians; its nose points that way, see shared/motion.js)
+//   outline: outline colour, or null for none (multiplayer uses each player's colour,
 //           so two players who chose the same animal can still be told apart)
 
 // The gun the animal holds (drawn by gun-art.js), pointing where it aims.
@@ -16,16 +16,6 @@ function drawGun(index, aim) {
   ctx.translate(8, 6);                     // held off to the side, poking out past the head
   drawGunShape(index);
   ctx.restore();
-}
-
-// small drawing helpers (all centred on the animal's head, in units of its radius r)
-function ellipse(x, y, rx, ry, color, rot = 0) {
-  ctx.fillStyle = color;
-  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); ctx.fill();
-}
-function tri(x1, y1, x2, y2, x3, y3, color) {
-  ctx.fillStyle = color;
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3); ctx.closePath(); ctx.fill();
 }
 
 // Eyes that look towards the aim. white: draw white eyeballs (for dark faces).
@@ -40,6 +30,8 @@ function eyes(r, aim, { y = -0.15, apart = 0.36, size = 0.13, white = false } = 
 }
 
 // Each animal: things behind the head (ears), then the face on top of the head.
+// Drawn with the shared shapes ellipse() and tri() (shared/draw.js), centred on the head,
+// in units of its radius r.
 const ANIMAL_PARTS = {
   pig: {
     back(r, a) { for (const s of [-1, 1]) tri(s * 0.25 * r, -0.85 * r, s * 0.85 * r, -0.95 * r, s * 0.7 * r, -0.35 * r, a.dark); },
@@ -157,27 +149,23 @@ const ANIMAL_PARTS = {
 };
 
 // Draws one animal's head at the current origin.
-function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, ring = null, spin = 0 } = {}) {
+function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, outline = null, spin = 0 } = {}) {
   const a = ANIMALS[index] || ANIMALS[0];
   const parts = ANIMAL_PARTS[a.id];
   if (spin) { ctx.save(); ctx.rotate(spin); }
   parts.back(r, a);
-  ctx.fillStyle = a.fur;
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-  if (ring) { ctx.strokeStyle = ring; ctx.lineWidth = Math.max(2, r * 0.18); ctx.stroke(); }
-  else { ctx.strokeStyle = '#ffffff38'; ctx.lineWidth = Math.max(1, r * 0.06); ctx.stroke(); } // dark animals show up on the dark ground
+  circle(0, 0, r, a.fur);
+  if (outline) ring(0, 0, r, outline, Math.max(2, r * 0.18));
+  else ring(0, 0, r, '#ffffff38', Math.max(1, r * 0.06)); // so dark animals show up on the dark ground
   parts.face(r, a, aim);
   if (flash) { ctx.globalAlpha *= 0.75; ellipse(0, 0, r * 1.05, r * 1.05, '#fff'); ctx.globalAlpha /= 0.75; }
   if (spin) ctx.restore();
 }
 
 // A player in the game: gun behind, animal head on top.
-function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r = PLAYER.radius, spin = 0, alpha = 1, lift = 0, facing = Math.PI / 2 }) {
+function drawCharacter({ x, y, aim, gun, animal, flash = false, outline = null, r = PLAYER.radius, spin = 0, alpha = 1, lift = 0, facing = Math.PI / 2 }) {
   ctx.save();
-  if (lift > 0) { // in the air (Frog leap): shadow on the ground, drawn higher and bigger
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.beginPath(); ctx.ellipse(x, y + r * 0.6, r * 0.9, r * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-  }
+  if (lift > 0) groundShadow(x, y + r * 0.6, r * 0.9, r * 0.35, 0.3); // in the air (Frog leap): drawn higher and bigger
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y - lift);
   if (lift > 0) ctx.scale(1 + lift / 120, 1 + lift / 120);
@@ -185,40 +173,22 @@ function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r =
   // faces are drawn nose-down, so turn the head by how far `facing` is from straight down;
   // the eyes still look where you aim
   const turn = spin + facing - Math.PI / 2;
-  drawAnimal(animal, r, aim - turn, { flash, ring, spin: turn });
+  drawAnimal(animal, r, aim - turn, { flash, outline, spin: turn });
   ctx.restore();
-}
-
-// ---------- turning to face the way you walk ----------
-
-// Turns angle `cur` towards `target` the short way round, at up to `speed` radians a second.
-function turnToward(cur, target, dt, speed = 14) {
-  const d = Math.atan2(Math.sin(target - cur), Math.cos(target - cur));
-  const step = speed * dt;
-  return Math.abs(d) <= step ? target : cur + Math.sign(d) * step;
-}
-
-// Call after `body` moved from (px, py): it turns to face the way it went.
-// Standing still (or pushing against a wall) keeps the way it was facing.
-function updateFacing(body, px, py, dt) {
-  if (body.facing === undefined) body.facing = Math.PI / 2; // start facing down the screen
-  const dx = body.x - px, dy = body.y - py;
-  if (dt > 0 && Math.hypot(dx, dy) > 30 * dt) body.facing = turnToward(body.facing, Math.atan2(dy, dx), dt);
 }
 
 // ---------- the player's choice (kept on this device only) ----------
 
 const ANIMAL_KEY = 'fartwars-animal';
+// A real animal's index, or 0 (the Pig) for anything else (it may come from another player).
 const cleanAnimal = v => (Number.isInteger(v) && v >= 0 && v < ANIMALS.length ? v : 0);
+
 let myAnimal = (() => {
-  try {
-    const i = ANIMALS.findIndex(a => a.id === localStorage.getItem(ANIMAL_KEY));
-    if (i >= 0) return i;
-  } catch (e) {}
-  return Math.random() * ANIMALS.length | 0; // first visit: a random animal
+  const i = ANIMALS.findIndex(a => a.id === store.get(ANIMAL_KEY));
+  return i >= 0 ? i : Math.random() * ANIMALS.length | 0; // first visit: a random animal
 })();
 
 function setMyAnimal(i) {
   myAnimal = cleanAnimal(i);
-  try { localStorage.setItem(ANIMAL_KEY, ANIMALS[myAnimal].id); } catch (e) {}
+  store.set(ANIMAL_KEY, ANIMALS[myAnimal].id);
 }

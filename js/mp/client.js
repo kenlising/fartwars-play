@@ -4,8 +4,8 @@
 // second, and draw what the host reports. If you are the host, your own messages
 // go straight into the match simulation (host.js) instead of over the network.
 //
-// Reuses the classic game's visuals: `bullets`, `clouds`, `foods`, `pickups`,
-// particles and the HUD all work on the same globals, filled from the host's messages.
+// Reuses the shared world (js/world/) and HUD (js/shared/hud.js): `bullets`, `clouds`,
+// `foods`, `pickups` and `player` are filled from the host's messages.
 //
 // The multiplayer files (js/mp/), in load order:
 //   host.js      the match referee (only runs on the hosting player's browser)
@@ -70,15 +70,12 @@ function mpStart(mode) {
   hostClock.stop();
   state = 'mp';
   mp.mode = mode;
-  resetTouch();
-  mouse.down = false;
-  bullets = []; clouds = []; foods = []; pickups = []; particles = []; rings = []; floaters = [];
-  resetFeel();
+  releaseAll();
+  clearWorld();
   mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false;
   mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0, fx: newFx() };
-  carrots = [];
-  player = { x: mp.me.x, y: mp.me.y, r: PLAYER.radius, hp: PLAYER.maxHp, gas: PLAYER.maxGas, gun: 0,
-             owned: GUNS.map((g, i) => i === 0), cd: 0, hurt: 0, noGasCd: 0, skillCd: 0 };
+  // what the HUD shows (shared/hud.js); the host sends the real numbers
+  player = { ...newLoadout(), x: mp.me.x, y: mp.me.y, r: PLAYER.radius, hurt: 0, noGasCd: 0, skillCd: 0, fx: newFx() };
   mp.skillSeq = 0; // how many times we've used our skill (sent to the host with our controls)
   skillPressed = false;
   mp.status = 'connecting';
@@ -130,8 +127,8 @@ function mpLeave() {
   mp.host = null;
   mp.status = 'idle';
   state = 'mpmenu';
-  resetTouch();
-  bullets = []; clouds = []; foods = []; pickups = [];
+  releaseAll();
+  clearWorld();
 }
 
 addEventListener('keydown', e => {
@@ -175,7 +172,7 @@ function mpUpdate(dt) {
     firing = mouse.down || keys[' '];
   }
   me.aim = aim;
-  for (let i = 0; i < GUNS.length; i++) if (keys[String(i + 1)] && player.owned[i]) player.gun = i;
+  gunKeys();
 
   // animal skill: tell the host (it checks the cooldown, makes the clouds, deals the damage).
   // Moves (roll, charge, leap) and the Bear's nap start here straight away so they feel instant.
@@ -197,22 +194,16 @@ function mpUpdate(dt) {
   const px = me.x, py = me.y;
   if (me.alive && fx.dash) { dashStep(fx.dash, me, sk, dt, WW, WH, null); if (fx.dash.t <= 0) fx.dash = null; }
   else if (me.alive && fx.leap) { leapStep(fx.leap, me, dt); if (fx.leap.t <= 0) fx.leap = null; }
-  else if (me.alive && !(fx.hib > 0)) { // (a hibernating Bear can't move)
-    const m = moveInput();
-    me.x = clamp(me.x + m.x * PLAYER.speed * dt, PLAYER.radius, WW - PLAYER.radius);
-    me.y = clamp(me.y + m.y * PLAYER.speed * dt, PLAYER.radius, WH - PLAYER.radius);
-  }
+  else if (me.alive && !(fx.hib > 0)) walk(me, dt, WW, WH); // (a hibernating Bear can't move)
   if (me.alive) updateFacing(me, px, py, dt);
   player.x = me.x; player.y = me.y;
   if (fx.hib > 0) firing = false; // or shoot
 
-  // camera follows us (centred if the arena is smaller than the screen)
-  const vw = viewW(), vh = viewH(); // the part of the arena on screen (less when zoomed in)
-  mp.camX = WW <= vw ? (WW - vw) / 2 : clamp(me.x - vw / 2, -30, WW - vw + 30);
-  mp.camY = WH <= vh ? (WH - vh) / 2 : clamp(me.y - vh / 2, -30, WH - vh + 30);
+  const c = followCamera(me.x, me.y, WW, WH); // the camera follows us
+  mp.camX = c.x; mp.camY = c.y;
 
   // tell the host (every frame if we are the host, otherwise ~20 times a second)
-  const inp = { t: 'in', x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, aim: Math.round(aim * 100) / 100,
+  const inp = { t: 'in', x: r1(me.x), y: r1(me.y), aim: Math.round(aim * 100) / 100,
                 fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq, sk: mp.skillSeq };
   if (fx.leap) { inp.lx = Math.round(fx.leap.x1); inp.ly = Math.round(fx.leap.y1); } // where we'll land
   if (mp.host) mp.host.input(mp.myId, inp);
@@ -221,12 +212,7 @@ function mpUpdate(dt) {
     if (mp.sendT <= 0) { mp.sendT = 1 / 20; net.send(inp); }
   }
 
-  // out of gas warning
-  if (firing && me.alive && player.gas < GUNS[player.gun].cost && player.noGasCd <= 0) {
-    addFloater(me.x, me.y - 30, 'OUT OF GAS! Eat something!', '#ff8a65');
-    sfx.empty();
-    player.noGasCd = 1;
-  }
+  if (firing && me.alive && player.gas < shotCost(fx, GUNS[player.gun])) outOfGas(me.x, me.y);
 
   // visual-only projectiles and carrots (the host decides what they hit)
   updateBullets(dt);

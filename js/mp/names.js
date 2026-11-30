@@ -18,7 +18,7 @@ function cleanPlayerName(s) {
   return String(s || '').replace(/[^\p{L}\p{N} _\-!?.']/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 }
 
-let playerName = cleanPlayerName((() => { try { return localStorage.getItem(MP_NAME_KEY) || ''; } catch (e) { return ''; } })()) || randomName();
+let playerName = cleanPlayerName(store.get(MP_NAME_KEY)) || randomName();
 
 function changeName() {
   let n = null;
@@ -27,7 +27,7 @@ function changeName() {
   n = cleanPlayerName(n);
   if (!n) return false;
   playerName = n;
-  try { localStorage.setItem(MP_NAME_KEY, n); } catch (e) {} // stays on this device only
+  store.set(MP_NAME_KEY, n); // stays on this device only
   return true;
 }
 

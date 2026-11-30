@@ -81,17 +81,14 @@ function updateFeel(dt) {
 function drawFeel() {
   for (const b of deflaters) {
     const k = 1 - b.t / b.dur;
+    const size = b.r * (0.25 + 0.75 * k);
     ctx.globalAlpha = Math.min(1, k * 2);
-    ctx.fillStyle = b.color;
-    ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r * (0.25 + 0.75 * k) * 1.15, b.r * (0.25 + 0.75 * k) * 0.85, b.ang, 0, Math.PI * 2); ctx.fill();
+    ellipse(b.x, b.y, size * 1.15, size * 0.85, b.color, b.ang);
   }
-  ctx.globalAlpha = 1;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const d of dmgNums) {
     ctx.globalAlpha = Math.min(1, d.life * 3);
-    ctx.font = `bold ${Math.round(14 + d.pop * 6)}px system-ui`;
-    ctx.fillStyle = '#000'; ctx.fillText(String(d.n), d.x + 1, d.y + 1);
-    ctx.fillStyle = d.color; ctx.fillText(String(d.n), d.x, d.y);
+    textStyle(Math.round(14 + d.pop * 6), d.color, { bold: true, align: 'center', base: 'middle' });
+    shadowText(String(d.n), d.x, d.y, d.color);
   }
   ctx.globalAlpha = 1;
 }
@@ -106,9 +103,7 @@ function drawCallout() {
   ctx.scale(scale, scale);
   ctx.globalAlpha = Math.min(1, callout.t * 2);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = 'bold 40px system-ui';
-  const fit = Math.min(1, (W - 40) / ctx.measureText(callout.text).width);
-  ctx.font = `bold ${Math.floor(40 * fit)}px system-ui`;
+  fitFont(callout.text, 40, W - 40, true);
   ctx.lineWidth = 6; ctx.strokeStyle = '#000';
   ctx.strokeText(callout.text, 0, 0);
   ctx.fillStyle = '#ffe082'; ctx.fillText(callout.text, 0, 0);

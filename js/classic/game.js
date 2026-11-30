@@ -1,0 +1,102 @@
+// The game's screens, and Classic's flow: starting, waves, pausing, game over, best score.
+// state: 'menu', 'look' (choosing an animal), 'play' / 'dead' (Classic), 'mpmenu' / 'mp' (multiplayer, js/mp/).
+let state = 'menu';
+let wave = 0;
+let score = 0;
+let waveTimer = 0;
+let deadTimer = 0;   // short pause after dying so a stray tap doesn't instantly restart
+let paused = false;  // the pause button, P or Esc (or switching away from the game)
+
+// The Classic camera: the top-left corner of the screen in arena units, following you.
+const cam = { x: 0, y: 0 };
+const updateCamera = () => Object.assign(cam, followCamera(player.x, player.y, CLASSIC_WORLD.w, CLASSIC_WORLD.h));
+
+// ---------- best wave and score (kept on this device only) ----------
+
+const BEST_KEY = 'fartwars-best';
+const cleanCount = v => (Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e9) : 0);
+function loadBest() {
+  try {
+    const b = JSON.parse(store.get(BEST_KEY) || '{}');
+    return { wave: cleanCount(b && b.wave), score: cleanCount(b && b.score) };
+  } catch (e) { return { wave: 0, score: 0 }; } // damaged: start fresh
+}
+let best = loadBest();
+let newBest = false; // did the last run beat the best score?
+function saveBest() {
+  newBest = score > best.score;
+  best = { wave: Math.max(best.wave, wave), score: Math.max(best.score, score) };
+  store.set(BEST_KEY, JSON.stringify(best));
+}
+
+// ---------- pause ----------
+
+function setPaused(on) {
+  if (state !== 'play') return;
+  paused = on;
+  releaseAll();
+}
+addEventListener('keydown', e => {
+  if (state === 'play' && !e.repeat && (e.key === 'p' || e.key === 'P' || e.key === 'Escape')) setPaused(!paused);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); }); // phone call, app switch…
+
+// ---------- flow ----------
+
+const canStart = () => state === 'menu' || deadTimer <= 0;
+
+function start() {
+  state = 'play';
+  paused = false; newBest = false;
+  releaseAll();
+  clearWorld();
+  player = createPlayer();
+  updateCamera();
+  enemies = [];
+  wave = 0; score = 0;
+  waveTimer = WAVES.firstDelay;
+  foodTimer = FOOD_SPAWN.every;
+  for (let i = 0; i < FOOD_SPAWN.startCount; i++) spawnFood();
+}
+
+function spawnWave() {
+  wave++;
+  sfx.wave();
+  for (let i = 0; i < WAVES.baseCount + wave * WAVES.perWave; i++) spawnEnemy(wave);
+}
+
+function gameOver() {
+  state = 'dead';
+  deadTimer = 1;
+  releaseAll();
+  sfx.death();
+  buzz(120);
+  burst(player.x, player.y, '#4fc3f7', 40, 350);
+  saveBest();
+}
+
+// Every frame (multiplayer runs its own, js/mp/client.js).
+function update(dt) {
+  if (state === 'mp') return mpUpdate(dt);
+  // picking an animal in a room's lobby: go back to the room if the match starts or the connection drops
+  if (state === 'look' && lookReturn === 'mp' && !(mp.status === 'playing' && mp.snap && mp.snap.ph === 'lobby')) closeLook();
+  if (state === 'play' && paused) return;
+  if (hitStop > 0) { hitStop -= dt; return; } // a split-second freeze on big hits (effects/feel.js)
+  updateEffects(dt);
+  updateClouds(dt);
+  deadTimer -= dt;
+  if (state !== 'play') return;
+
+  updatePlayer(dt);
+  updateCamera();
+  updateBullets(dt);
+  updateEnemies(dt);
+  applyGasDamage(dt);
+  cleanupBullets();      // rockets explode here
+  removeDeadEnemies();
+  updateItems(dt);
+
+  // next wave once the arena is clear
+  if (enemies.length === 0 && (waveTimer -= dt) <= 0) { spawnWave(); waveTimer = WAVES.betweenDelay; }
+  if (player.hp <= 0) gameOver();
+}

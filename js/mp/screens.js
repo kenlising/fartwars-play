@@ -26,34 +26,24 @@ function mpMenuLayout() {
 }
 
 function drawMpMenu() {
-  applyViewTransform();
-  ctx.fillStyle = '#121318'; ctx.fillRect(0, 0, W, H);
+  clearScreen();
   drawSoundIndicator();
   const L = mpMenuLayout();
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#fff';
-  ctx.font = 'bold 40px system-ui';
-  ctx.font = `bold ${Math.min(40, 40 * (W - 40) / ctx.measureText('MULTIPLAYER').width)}px system-ui`;
-  ctx.fillText('MULTIPLAYER', W / 2, L.quick.y - 70);
+  drawTitle('MULTIPLAYER', L.quick.y - 70, 40);
 
-  drawMenuButton(L.quick, 'Quick play', 'Jump into a public battle with anyone', '#9be06a');
-  drawMenuButton(L.create, 'Create room', `Get a code to share · up to ${MULTIPLAYER.maxPlayers} players`, '#d4dc5a');
-  drawMenuButton(L.join, 'Join room', "Enter a friend's room code", '#c9b04a');
-  ctx.strokeStyle = '#666'; ctx.lineWidth = 2; ctx.strokeRect(L.back.x, L.back.y, L.back.w, L.back.h);
-  ctx.fillStyle = '#ccc'; ctx.font = 'bold 16px system-ui'; ctx.textBaseline = 'middle';
+  drawButton(L.quick, 'Quick play', '#9be06a', { sub: 'Jump into a public battle with anyone' });
+  drawButton(L.create, 'Create room', '#d4dc5a', { sub: `Get a code to share · up to ${MULTIPLAYER.maxPlayers} players` });
+  drawButton(L.join, 'Join room', '#c9b04a', { sub: "Enter a friend's room code" });
+  drawFrame(L.back, { stroke: '#666', width: 2 });
+  textStyle(16, '#ccc', { bold: true, align: 'center', base: 'middle' });
   ctx.fillText('Back', W / 2, L.back.y + L.back.h / 2);
-
   drawYouButtons(L);
-  ctx.textAlign = 'center';
 
-  const lines = [
+  drawLines([
     'Online play connects you directly to the other players,',
     'so the host can see your IP address (rough location).',
     'Use a nickname, and play with people you trust.',
-  ];
-  ctx.font = '13px system-ui';
-  const size = Math.min(13, 13 * (W - 40) / Math.max(...lines.map(l => ctx.measureText(l).width)));
-  ctx.font = `${size}px system-ui`; ctx.fillStyle = '#999'; ctx.textBaseline = 'top';
-  lines.forEach((l, i) => ctx.fillText(l, W / 2, L.textY + i * size * 1.5));
+  ], L.textY, 13, '#999');
 }
 
 function mpMenuTap(x, y) {
@@ -69,9 +59,7 @@ function mpMenuTap(x, y) {
     else { mp.status = 'failed'; mp.statusText = 'That room code is not valid. Codes are 5 letters and numbers.'; state = 'mp'; }
   }
   else if (inside(x, y, L.back)) state = 'menu';
-  else if (inside(x, y, L.name)) changeName();
-  else if (inside(x, y, L.look)) openLook('mpmenu');
-  else if (inside(x, y, soundRect())) sfx.toggleMute();
+  else youTap(x, y, L, 'mpmenu');
 }
 
 // ---------- the room lobby ----------
@@ -80,6 +68,7 @@ function mpMenuTap(x, y) {
 function changeAnimalInLobby() {
   openLook('mp', an => {
     if (mp.status !== 'playing') return;
+    mp.me.fx = newFx(); // a roll or nap still going belongs to the old animal
     if (mp.host) mp.host.setAnimal(mp.myId, an);
     else net.send({ t: 'look', an });
   });
@@ -105,26 +94,14 @@ function lobbyLayout() {
   };
 }
 
-function drawButton(r, label, color, enabled = true) {
-  ctx.globalAlpha = enabled ? 1 : 0.4;
-  ctx.fillStyle = color; ctx.fillRect(r.x, r.y, r.w, r.h);
-  ctx.fillStyle = '#111'; ctx.font = 'bold 15px system-ui';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2, r.w - 10);
-  ctx.globalAlpha = 1;
-}
-
 function drawLobby() {
   const s = mp.snap, L = lobbyLayout(), P = L.panel;
   const room = net.where && !net.where.quick;
   const enough = s.pl.length >= MULTIPLAYER.minPlayersToStart;
-  ctx.fillStyle = '#000c'; ctx.fillRect(P.x, P.y, P.w, P.h);
-  ctx.strokeStyle = '#c9b04a'; ctx.lineWidth = 2; ctx.strokeRect(P.x, P.y, P.w, P.h);
-
-  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 22px system-ui';
+  drawFrame(P, { fill: '#000c', stroke: '#c9b04a', width: 2 });
+  textStyle(22, '#fff', { bold: true, align: 'center' });
   ctx.fillText(placeName(), W / 2, P.y + 12, P.w - 20);
-  ctx.font = '14px system-ui'; ctx.fillStyle = '#c8e65a';
+  textStyle(14, '#c8e65a', { align: 'center' });
   let sub;
   if (room) sub = mp.host ? (enough ? 'Press Start when everyone is in' : 'Share the code or invite link with friends')
                           : 'Waiting for the host to start…';
@@ -132,24 +109,23 @@ function drawLobby() {
   ctx.fillText(sub, W / 2, P.y + 44, P.w - 20);
 
   // players
-  ctx.font = '15px system-ui'; ctx.textAlign = 'left';
   s.pl.forEach((p, i) => {
     const yy = L.listY + i * 22;
     ctx.save();
     ctx.translate(P.x + 22, yy + 11);
-    drawAnimal(p.id === mp.myId ? myAnimal : p.an, 7, Math.PI / 2, { ring: p.c });
+    drawAnimal(isMe(p) ? myAnimal : p.an, 7, Math.PI / 2, { outline: p.c });
     ctx.restore();
-    ctx.fillStyle = p.id === mp.myId ? '#fff' : '#ddd';
-    const tags = (p.id === mp.myId ? ' (you)' : '') + (p.id === 'host' ? '  👑 host' : '');
+    const tags = (isMe(p) ? ' (you)' : '') + (p.id === 'host' ? '  👑 host' : '');
+    textStyle(15, isMe(p) ? '#fff' : '#ddd');
     ctx.fillText(p.n + tags, P.x + 36, yy, P.w - 50);
   });
-  ctx.textAlign = 'right'; ctx.fillStyle = '#999'; ctx.font = '13px system-ui';
+  textStyle(13, '#999', { align: 'right' });
   ctx.fillText(`${s.pl.length}/${MULTIPLAYER.maxPlayers}`, P.x + P.w - 12, L.listY - 20);
 
   drawButton(L.look, `🐾 ${ANIMALS[myAnimal].name}: change`, '#d4dc5a');
   drawButton(L.name, '✏️ Change name', '#d4dc5a');
   if (L.invite) drawButton(L.invite, '🔗 Copy invite link', '#9be06a');
-  if (L.start) drawButton(L.start, enough ? '▶ Start match' : `Need ${MULTIPLAYER.minPlayersToStart}+ players to start`, '#c9b04a', enough);
+  if (L.start) drawButton(L.start, enough ? '▶ Start match' : `Need ${MULTIPLAYER.minPlayersToStart}+ players to start`, '#c9b04a', { enabled: enough });
 }
 
 // Taps/clicks while in multiplayer. Returns true if used.
@@ -157,7 +133,7 @@ function mpTap(x, y) {
   if (mp.status !== 'playing') { mpLeave(); return true; }
   if (!mp.snap) return true;
   if (mp.snap.ph === 'end') return true;
-  if (inside(x, y, leaveRect())) { mpLeave(); return true; }
+  if (inside(x, y, edgeRect2())) { mpLeave(); return true; }
   if (mp.snap.ph === 'lobby') {
     const L = lobbyLayout();
     if (inside(x, y, L.name)) { changeNameInLobby(); return true; }
