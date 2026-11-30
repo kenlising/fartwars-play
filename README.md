@@ -27,6 +27,7 @@ The files are plain scripts that share globals, loaded in the order listed in
 | `js/fart-synth.js` | Builds fart sounds from scratch |
 | `js/sounds.js` | Plays the recordings in `sounds/` plus the built farts; M mutes |
 | `js/player.js` | Classic: moving the player, switching weapons, drawing them |
+| `js/gun-art.js` | What the guns look like (held, on the ground, and on the weapon buttons) |
 | `js/weapons.js` | Firing, bullets and the Fartzooka's rockets |
 | `js/enemies.js` | Classic: enemy types and how they chase you |
 | `js/pickups.js` | Health packs and new guns that enemies drop |

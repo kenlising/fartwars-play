@@ -2,9 +2,10 @@
 //
 // Touch screens get two thumbsticks that always sit in the same place:
 //   bottom-left  = move
-//   bottom-right = fire. Hold it and you fart at the nearest target (auto-aim);
-//     drag it to aim yourself. How far you drag sets how far away you aim
-//     (handy for the Fartzooka).
+//   bottom-right = fire. Hold it and you fart at the nearest target (and keep on that
+//     target); drag it to choose a direction and it snaps onto any target close to it.
+//     Shots are aimed ahead of moving targets so they land. With no target, how far
+//     you drag sets how far away you aim (handy for the Fartzooka).
 // Tapping a gun slot switches guns; tapping the sound label mutes; the round button
 // above the fire stick uses your animal's skill (skills.js).
 const keys = {};
@@ -12,9 +13,10 @@ const mouse = { x: W / 2, y: H / 2, down: false };
 const touch = { move: null, aim: null, firing: false, lastAim: 0, target: null };
 const STICK_DEADZONE = 0.2;  // ignore tiny thumb wobbles
 // How far (game units) a stick can be pushed: bigger when the phone is held sideways.
-const stickR = () => (W > H ? 80 : 62);
+const stickR = () => (W > H ? 100 : 62);
 const stickGrab = () => stickR() * 2.4; // a touch this close to a stick's centre grabs it
-const AUTO_AIM_RANGE = 520;  // the fire stick auto-aims at targets this close
+const AUTO_AIM_RANGE = 650;  // the fire stick aims for targets this close
+const ASSIST_CONE = 0.45;    // dragging: snap to a target within this angle (~26 degrees) of the drag
 
 // Where the sticks sit (game units): in from the corners, where thumbs rest comfortably.
 function moveStickPos() {
@@ -109,31 +111,82 @@ function moveInput() {
   return { x, y };
 }
 
+// ---------- aim assist ----------
+
+// How fast each target is moving, worked out from where it was on earlier frames.
+const aimTrack = new WeakMap();
+function trackTargets(targets) {
+  const now = performance.now() / 1000;
+  for (const t of targets) {
+    const k = aimTrack.get(t);
+    if (!k) { aimTrack.set(t, { x: t.x, y: t.y, vx: 0, vy: 0, at: now }); continue; }
+    const dt = now - k.at;
+    if (dt < 0.01) continue;
+    let vx = (t.x - k.x) / dt, vy = (t.y - k.y) / dt;
+    if (Math.hypot(vx, vy) > 1500) { vx = 0; vy = 0; } // jumped (respawned or knocked away): not real speed
+    k.vx = k.vx * 0.6 + vx * 0.4; k.vy = k.vy * 0.6 + vy * 0.4; // smoothed
+    k.x = t.x; k.y = t.y; k.at = now;
+  }
+}
+
+// Where to aim so a shot travelling at `speed` meets target t, if it keeps moving the same way.
+function leadPoint(px, py, t, speed) {
+  const k = aimTrack.get(t) || { vx: 0, vy: 0 };
+  let time = Math.min(1, Math.hypot(t.x - px, t.y - py) / speed);
+  for (let i = 0; i < 2; i++) { // refine: aiming further ahead means a longer flight
+    const x = t.x + k.vx * time, y = t.y + k.vy * time;
+    time = Math.min(1, Math.hypot(x - px, y - py) / speed);
+  }
+  return { x: t.x + k.vx * time, y: t.y + k.vy * time };
+}
+
+const angleGap = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
 // The fire stick, for a player at (px, py). Returns null when it isn't held, otherwise
-// { x, y } to aim at: where the stick is dragged, or (held still) the nearest target.
-//   targets: things worth shooting at, as {x, y} (enemies, or other players)
-function touchAim(px, py, targets) {
+// { x, y } to aim at. targets: things worth shooting at, as {x, y} (enemies, or other
+// players). speed: how fast the current gun's shots fly (for aiming ahead of movers).
+function touchAim(px, py, targets, speed = 900) {
+  trackTargets(targets);
   if (!touch.aim) { touch.target = null; return null; }
   const s = stickVector(touch.aim);
-  if (s.mag > 0) { // dragged: aim that way, further the more it's pushed
-    touch.target = null;
-    touch.lastAim = Math.atan2(s.y, s.x);
-    const dist = 80 + s.mag * 420;
-    return { x: px + s.x / s.mag * dist, y: py + s.y / s.mag * dist };
-  }
-  let best = null, bestD = AUTO_AIM_RANGE; // held still: the nearest target
-  for (const t of targets) {
-    const d = Math.hypot(t.x - px, t.y - py);
-    if (d < bestD) { bestD = d; best = t; }
+  const dist = t => Math.hypot(t.x - px, t.y - py);
+  const live = targets.filter(t => dist(t) < AUTO_AIM_RANGE);
+  let best = null;
+
+  if (s.mag > 0) {
+    // dragged: the target closest to the direction you're pointing (keeping the current one if it's close)
+    const a = Math.atan2(s.y, s.x);
+    touch.lastAim = a;
+    let bestScore = Infinity;
+    for (const t of live) {
+      const off = angleGap(Math.atan2(t.y - py, t.x - px), a);
+      if (off > ASSIST_CONE) continue;
+      const score = off + dist(t) / AUTO_AIM_RANGE * 0.3 - (t === touch.target ? 0.15 : 0);
+      if (score < bestScore) { bestScore = score; best = t; }
+    }
+    if (!best) { // nothing that way: aim where the stick points, further the more it's pushed
+      touch.target = null;
+      const far = 80 + s.mag * 420;
+      return { x: px + s.x / s.mag * far, y: py + s.y / s.mag * far };
+    }
+  } else {
+    // held still: stay on the same target while it's in range, otherwise take the nearest
+    if (touch.target && live.includes(touch.target)) best = touch.target;
+    else for (const t of live) if (!best || dist(t) < dist(best)) best = t;
+    if (!best) { // nobody near: keep facing the same way
+      touch.target = null;
+      return { x: px + Math.cos(touch.lastAim) * 300, y: py + Math.sin(touch.lastAim) * 300 };
+    }
   }
   touch.target = best;
-  if (best) { touch.lastAim = Math.atan2(best.y - py, best.x - px); return { x: best.x, y: best.y }; }
-  return { x: px + Math.cos(touch.lastAim) * 300, y: py + Math.sin(touch.lastAim) * 300 }; // nobody near: keep facing the same way
+  const p = leadPoint(px, py, best, speed);
+  touch.lastAim = Math.atan2(p.y - py, p.x - px);
+  return p;
 }
 
 // Classic: aim and fire with the fire stick.
 function updateTouchAim() {
-  const a = touchAim(player.x, player.y, enemies);
+  const a = touchAim(player.x, player.y, enemies, GUNS[player.gun].speed);
   touch.firing = !!a;
   if (a) { mouse.x = a.x; mouse.y = a.y; }
 }

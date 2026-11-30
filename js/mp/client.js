@@ -159,7 +159,7 @@ function mpUpdate(dt) {
   // aim and trigger: right thumbstick on touch screens, otherwise the mouse
   let aim, tx, ty, firing;
   // fire stick: auto-aims at the nearest other player you can see (not sneaking Foxes)
-  const ta = touchAim(me.x, me.y, [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)));
+  const ta = touchAim(me.x, me.y, [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)), GUNS[player.gun].speed);
   if (ta) {
     tx = ta.x; ty = ta.y;
     aim = Math.atan2(ty - me.y, tx - me.x);

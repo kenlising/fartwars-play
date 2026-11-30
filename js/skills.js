@@ -207,8 +207,11 @@ function fxSpin(animal, dash, bits) {
 
 function skillRect() {
   // touch screens: up and to the left of the fire stick, where the right thumb can reach it
-  if (touchMode) { const f = fireStickPos(); return { x: f.x - stickR() - 92, y: f.y - stickR() - 40, w: 72, h: 72 }; }
-  const lift = W < 700 ? 50 : 0; // same lift as the gas gauge
+  if (touchMode) {
+    const f = fireStickPos(), s = W > H ? 92 : 72; // bigger when the phone is sideways
+    return { x: f.x - stickR() - s - 20, y: f.y - stickR() - 40, w: s, h: s };
+  }
+  const lift = W < 780 ? 50 : 0; // same lift as the gas gauge
   return { x: W - 136, y: H - 190 - lift, w: 72, h: 72 };
 }
 

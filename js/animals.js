@@ -8,16 +8,13 @@
 //   ring:   outline colour, or null for none (multiplayer uses each player's colour,
 //           so two players who chose the same animal can still be told apart)
 
-function drawGun(g, aim) {
+// The gun the animal holds (drawn by gun-art.js), pointing where it aims.
+function drawGun(index, aim) {
   ctx.save();
   ctx.rotate(aim);
-  if (g.rocket) { // the Fartzooka is a fat tube
-    ctx.fillStyle = '#5a4a30'; ctx.fillRect(-6, -7, 40, 14);
-    ctx.fillStyle = g.color;   ctx.fillRect(30, -9, 8, 18);
-  } else {        // the others: a barrel with a coloured nozzle
-    ctx.fillStyle = '#555';    ctx.fillRect(4, -4, 22, 8);
-    ctx.fillStyle = g.color;   ctx.fillRect(22, -5, 6, 10);
-  }
+  if (Math.cos(aim) < 0) ctx.scale(1, -1); // aiming left: flip it so it isn't upside down
+  ctx.translate(8, 6);                     // held off to the side, poking out past the head
+  drawGunShape(index);
   ctx.restore();
 }
 
@@ -184,7 +181,7 @@ function drawCharacter({ x, y, aim, gun, animal, flash = false, ring = null, r =
   ctx.globalAlpha *= alpha;
   ctx.translate(x, y - lift);
   if (lift > 0) ctx.scale(1 + lift / 120, 1 + lift / 120);
-  drawGun(GUNS[gun] || GUNS[0], aim);
+  drawGun(GUNS[gun] ? gun : 0, aim);
   // faces are drawn nose-down, so turn the head by how far `facing` is from straight down;
   // the eyes still look where you aim
   const turn = spin + facing - Math.PI / 2;

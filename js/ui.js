@@ -115,7 +115,9 @@ function drawMenu() {
 
 // On touch screens the gun slots go at the top, away from your thumbs.
 function slotRect(i) {
-  const w = 110, h = 40, gap = 8;
+  // bigger on phones held sideways; narrower on phones held upright so all four fit
+  const [w, h] = touchMode ? (W > H ? [150, 52] : [115, 46]) : [130, 42];
+  const gap = 8;
   return { x: 20 + i * (w + gap), y: touchMode ? 80 : H - 60, w, h };
 }
 
@@ -168,14 +170,15 @@ function drawWeaponSlots() {
     ctx.globalAlpha = player.owned[i] ? 1 : 0.3;
     ctx.fillStyle = active ? g.color : '#333';
     ctx.fillRect(x, y, w, h);
+    if (player.owned[i]) drawGunIcon(i, x + 22, y + h / 2, 34);
     ctx.fillStyle = active ? '#111' : '#ccc';
-    ctx.font = touchMode ? 'bold 15px system-ui' : 'bold 13px system-ui'; // a bit bigger on phones
+    ctx.font = `bold ${Math.round(h * 0.3)}px system-ui`;
     ctx.textAlign = 'left'; ctx.textBaseline = 'top';
-    const label = player.owned[i] ? g.name : '???';
-    ctx.fillText(touchMode ? label : `${i + 1} ${label}`, x + 6, y + 5);
+    const label = player.owned[i] ? g.name.replace('Fart ', '') : '???';
+    ctx.fillText(touchMode ? label : `${i + 1} ${label}`, x + 44, y + 5, w - 48);
     if (tooLow) {
       ctx.fillStyle = active ? '#7a1010' : '#ff8a65';
-      ctx.fillText('NEEDS GAS', x + 6, y + 22);
+      ctx.fillText('NEEDS GAS', x + 44, y + h * 0.52, w - 48);
     }
   });
   ctx.globalAlpha = 1;
@@ -185,7 +188,7 @@ function drawWeaponSlots() {
 function drawGasGauge() {
   const R = 70;
   // on narrow screens with the gun slots along the bottom, lift the gauge above them
-  const lift = !touchMode && W < 700 ? 50 : 0;
+  const lift = !touchMode && W < 780 ? 50 : 0;
   // touch screens: bottom-centre, between the two thumbsticks
   const cx = touchMode ? W / 2 : W - R - 30, cy = H - 22 - lift;
   const frac = Math.max(0, player.gas) / PLAYER.maxGas;

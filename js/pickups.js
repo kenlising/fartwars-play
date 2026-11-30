@@ -34,9 +34,20 @@ function drawPickups() {
   for (const p of pickups) {
     const blink = p.t < 3 && (p.t * 6 | 0) % 2; // flash when about to vanish
     if (blink) continue;
-    ctx.fillStyle = p.type === 'hp' ? '#2ecc71' : GUNS[p.gun].color;
+    if (p.type === 'gun') { // the gun itself, floating over a glow in its colour
+      const t = performance.now() / 1000, bob = Math.sin(t * 3 + p.x) * 3;
+      const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 34);
+      glow.addColorStop(0, GUNS[p.gun].color + 'bb'); glow.addColorStop(1, GUNS[p.gun].color + '00');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 14, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+      drawGunIcon(p.gun, p.x, p.y - 2 + bob, 54, -0.3);
+      continue;
+    }
+    ctx.fillStyle = '#2ecc71'; // health pack
     ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#111';
-    ctx.fillText(p.type === 'hp' ? '+' : GUNS[p.gun].tag, p.x, p.y + 1);
+    ctx.fillText('+', p.x, p.y + 1);
   }
 }
