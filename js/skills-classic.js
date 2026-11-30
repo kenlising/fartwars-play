@@ -56,7 +56,7 @@ function useSkillClassic() {
 // Damages every enemy within `radius` of (x, y).
 function hurtEnemiesNear(x, y, radius, dmg) {
   for (const e of enemies) {
-    if (Math.hypot(e.x - x, e.y - y) < radius + e.r) { e.hp -= dmg; e.flash = 0.1; }
+    if (Math.hypot(e.x - x, e.y - y) < radius + e.r) { e.hp -= dmg; e.flash = 0.1; addDamageNumber(e.x, e.y - e.r, dmg, '#ffcc55'); }
   }
 }
 
@@ -89,6 +89,7 @@ function updateSkillClassic(dt) {
         if (dash.hit.has(e) || Math.hypot(e.x - player.x, e.y - player.y) > e.r + player.r + 4) continue;
         dash.hit.add(e);
         e.hp -= sk.dmg; e.flash = 0.1;
+        addDamageNumber(e.x, e.y - e.r, sk.dmg, '#ffcc55');
         e.x += dash.dx * sk.push; e.y += dash.dy * sk.push;
         burst(e.x, e.y, e.color, 10, 200);
         sfx.hit();

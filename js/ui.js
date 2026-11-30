@@ -15,15 +15,18 @@ function drawUI() {
   drawGasGauge();
   drawSkillButton(player.skillCd);
   drawTouchControls(cam.x, cam.y);
-  if (state === 'play') drawEnemyArrows();
+  if (state === 'play') { drawEnemyArrows(); drawPauseButton(); }
+  drawCallout(); // kill streaks (feel.js)
 
   if (state === 'play' && enemies.length === 0 && wave > 0) {
     ctx.fillStyle = '#fff'; ctx.font = 'bold 32px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     ctx.fillText(`Wave ${wave} cleared!`, W / 2, touchMode ? 150 : 80);
   }
   if (state === 'dead') {
-    centerText('YOU DIED', `Wave ${wave} · Score ${score}\n\n${touchMode ? 'Tap' : 'Click'} to continue`);
+    const record = newBest ? '🏆 NEW BEST SCORE!' : `Best: wave ${best.wave} · score ${best.score}`;
+    centerText('YOU DIED', `Wave ${wave} · Score ${score}\n${record}\n\n${touchMode ? 'Tap' : 'Click'} to continue`);
   }
+  if (state === 'play' && paused) centerText('PAUSED', touchMode ? 'Tap to carry on' : 'Click or press P to carry on');
 }
 
 // Red arrows at the edge of the screen pointing at enemies you can't see.
@@ -124,6 +127,7 @@ function drawMenu() {
   const lines = (touchMode
     ? ['Left thumb: move · Right thumb: aim & fart', 'Tap a gun to switch · Tap 🔊 to mute']
     : ['WASD move · Mouse aim · Click/Space fart', '1-4 switch guns · M mute']).concat([
+    ...(best.score > 0 ? [`🏆 Your best: wave ${best.wave} · score ${best.score}`] : []),
     'Every gun runs on gas. Eat food to fill your tank:',
     '🥫 beans (most gas) · 🥦 broccoli · 🍦 ice cream · 🥣 oats · 🥤 soda',
   ]);
@@ -153,8 +157,17 @@ function inside(x, y, r) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 
+// The pause button (Classic), under the sound button.
+const pauseRect = () => ({ x: W - 150, y: 48, w: 140, h: 30 });
+function drawPauseButton() {
+  const r = pauseRect();
+  ctx.font = '15px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#aaa';
+  ctx.fillText(touchMode ? '⏸ Pause' : '⏸ Pause (P)', r.x + r.w - 10, r.y + r.h / 2);
+}
+
 // Handles a tap on the HUD. Returns true if the tap was used (so it doesn't also start a thumbstick).
 function hudTap(x, y) {
+  if (state === 'play' && inside(x, y, pauseRect())) { setPaused(true); return true; }
   if (skillTap(x, y)) return true;
   if (inside(x, y, soundRect())) { sfx.toggleMute(); return true; }
   for (let i = 0; i < GUNS.length; i++) {

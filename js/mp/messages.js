@@ -69,7 +69,7 @@ function onSnapshot(s) {
         me.x = p.x; me.y = p.y; me.sq = p.sq;
         player.gun = p.g;
       }
-      if (p.al && me.alive && p.hp < me.hp && s.ph === 'play') { player.hurt = 0.2; addShake(8); sfx.hurt(); }
+      if (p.al && me.alive && p.hp < me.hp && s.ph === 'play') { player.hurt = 0.2; addShake(8); sfx.hurt(); buzz(40); }
       me.alive = !!p.al; me.hp = p.hp;
       if (p.sc > player.skillCd + 1) player.skillCd = p.sc; // the host says our skill isn't ready yet
       player.hp = p.hp; player.gas = p.gas;
@@ -100,7 +100,8 @@ function onEvent(e) {
       const list = chk.list(e.b, 16).filter(Array.isArray);
       for (const b of list) {
         bullets.push({ id: chk.num(b[0], 0, 1e12), x: WX(b[1]), y: WY(b[2]), vx: chk.num(b[3], -3000, 3000), vy: chk.num(b[4], -3000, 3000),
-                       life: chk.num(b[5], 0, 3), color: g.color, rocket: g.rocket || null, hit: new Set() });
+                       life: chk.num(b[5], 0, 3), color: g.color, rocket: g.rocket || null, hit: new Set(),
+                       mine, dmg: g.dmg }); // for damage numbers
       }
       if (bullets.length > 500) bullets.splice(0, bullets.length - 500);
       if (!list.length) break;
@@ -113,8 +114,12 @@ function onEvent(e) {
       break;
     }
     case 'hit': {
+      const shot = bullets.find(b => b.id === e.b);
       bullets = bullets.filter(b => b.id !== e.b);
       const x = WX(e.x), y = WY(e.y);
+      // damage numbers for your own hits (white) and hits on you (red)
+      if (shot && shot.mine) addDamageNumber(x, y - 20, shot.dmg);
+      else if (shot && e.v === mp.myId) addDamageNumber(mp.me.x, mp.me.y - 26, shot.dmg, '#ff5252');
       burst(x, y, '#fff', 4, 150);
       if (e.v === mp.myId || onScreen(x, y)) sfx.hit();
       break;
@@ -135,6 +140,7 @@ function onEvent(e) {
         burst(x, y, '#a8c040', 30, 250);
         addFloater(x, y - 20, 'BRAAAP!', '#ffe082');
         sfx.explosion();
+        buzz(50);
       }
       break;
     }
@@ -144,9 +150,12 @@ function onEvent(e) {
       mp.feed.unshift({ killer: nameOf(killer), victim: nameOf(victim), t: 5 });
       mp.feed.length = Math.min(mp.feed.length, 4);
       const x = WX(e.x), y = WY(e.y);
-      burst(x, y, '#4fc3f7', 30, 300);
+      const vp = mp.snap && mp.snap.pl.find(q => q.id === victim);
+      burst(x, y, '#4fc3f7', 15, 260);
+      deflate(x, y, PLAYER.radius, vp ? vp.c : '#cccccc'); // pffffft (feel.js)
       if (onScreen(x, y)) sfx.splat();
-      if (victim === mp.myId) { mp.killedBy = nameOf(killer); sfx.death(); }
+      if (victim === mp.myId) { mp.killedBy = nameOf(killer); sfx.death(); buzz(120); }
+      if (killer === mp.myId) registerKill(); // kill streaks (feel.js)
       if (killer === mp.myId) addFloater(mp.me.x, mp.me.y - 34, `Farted out ${nameOf(victim)}! +${MULTIPLAYER.killPoints}`, '#ffe082');
       else if (assists.includes(mp.myId)) addFloater(mp.me.x, mp.me.y - 34, `Assist! +${MULTIPLAYER.assistPoints}`, '#c8e65a');
       break;

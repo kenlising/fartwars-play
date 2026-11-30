@@ -45,6 +45,8 @@ function damagePlayer(amount) {
   amount = skillDamageClassic(amount); // skills can soften or block a hit
   if (amount <= 0) return;
   player.hp -= amount;
+  addDamageNumber(player.x, player.y - player.r - 6, amount, '#ff5252');
+  buzz(40);
   player.hurt = 0.2;
   addShake(12);
   sfx.hurt();

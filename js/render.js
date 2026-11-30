@@ -36,6 +36,7 @@ function draw() {
     drawClouds();       // gas goes on top so things look like they're inside it
   }
   drawParticles();
+  drawFeel();          // damage numbers and deflating knockouts (feel.js)
   drawFloaters();
 
   ctx.restore();

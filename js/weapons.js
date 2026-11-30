@@ -46,7 +46,9 @@ function explode(x, y, rocket, cloud) {
   for (const e of enemies) {
     const d = Math.hypot(e.x - x, e.y - y);
     if (d < rocket.blastRadius + e.r) {
-      e.hp -= rocket.blastDmg * (1 - 0.5 * Math.min(1, d / rocket.blastRadius)); // weaker at the edge
+      const dmg = rocket.blastDmg * (1 - 0.5 * Math.min(1, d / rocket.blastRadius)); // weaker at the edge
+      e.hp -= dmg;
+      addDamageNumber(e.x, e.y - e.r, dmg, '#ffcc55');
       e.flash = 0.1;
       // throw enemies away from the blast
       const push = 40 * (1 - d / (rocket.blastRadius + e.r));
@@ -55,6 +57,8 @@ function explode(x, y, rocket, cloud) {
     }
   }
   addShake(22);
+  addHitStop(0.06);
+  buzz(60);
   sfx.explosion();
   addRing(x, y, rocket.blastRadius, '#d8c060');
   burst(x, y, '#ffcc55', 30, 400);

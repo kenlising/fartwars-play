@@ -288,6 +288,12 @@ const sfx = (() => {
       };
       (sounds[kind] || fartBlast)();
     },
+    streak(n) { // kill streak: a rising little fart fanfare, longer for bigger streaks
+      if (!ok('streak', 0.3)) return;
+      const notes = [175, 220, 262, 330, 392].slice(0, Math.min(5, n + 1));
+      notes.forEach((f, i) => fart({ dur: i === notes.length - 1 ? 0.3 : 0.12, pitch: f, end: f * 1.05, wet: 0.05,
+        sputter: 0.2, jitter: 0.06, vary: 0, cutoff: 1600, vol: 0.3, delay: i * 0.1 }));
+    },
     hit() {
       if (!ok('hit', 0.05)) return;
       tone({ type: 'triangle', from: 420, to: 250, dur: 0.05, vol: 0.08 });

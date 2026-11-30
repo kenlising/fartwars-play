@@ -40,6 +40,7 @@ function updateEffects(dt) {
   floaters = floaters.filter(f => f.life > 0);
 
   shake *= 0.85;
+  updateFeel(dt); // damage numbers, deflating, streaks (feel.js)
 }
 
 function drawParticles() {

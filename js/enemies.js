@@ -46,6 +46,7 @@ function updateEnemies(dt) {
       if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 3) {
         if (b.rocket) { b.life = 0; continue; } // rockets explode instead (see cleanupBullets)
         e.hp -= b.dmg;
+        addDamageNumber(e.x, e.y - e.r, b.dmg); // feel.js
         e.flash = 0.08;
         b.hit.add(e);
         e.x -= dx / d * 6; e.y -= dy / d * 6; // knockback
@@ -78,8 +79,11 @@ function removeDeadEnemies() {
   for (const e of enemies) {
     if (e.hp > 0) continue;
     score += e.pts;
-    burst(e.x, e.y, e.color, 20, 280);
+    burst(e.x, e.y, e.color, 10, 220);
+    deflate(e.x, e.y, e.r, e.color);   // pffffft (feel.js)
     sfx.splat();
+    registerKill();                    // kill streaks (feel.js)
+    if (e.r >= 20) addHitStop(0.05);   // a big one going down: a tiny freeze for impact
     rollDrop(e.x, e.y);
   }
   enemies = enemies.filter(e => e.hp > 0);

@@ -73,6 +73,7 @@ function mpStart(mode) {
   resetTouch();
   mouse.down = false;
   bullets = []; clouds = []; foods = []; pickups = []; particles = []; rings = []; floaters = [];
+  resetFeel();
   mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false;
   mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0, fx: newFx() };
   carrots = [];

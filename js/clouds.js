@@ -66,6 +66,8 @@ function applyGasDamage(dt) {
     }
     if (dps > 0) {
       e.hp -= dps * dt;
+      e.gasDmg = (e.gasDmg || 0) + dps * dt; // show gas damage in green chunks, not every frame
+      if (e.gasDmg >= 10) { addDamageNumber(e.x, e.y - e.r, e.gasDmg, '#c8e65a'); e.gasDmg = 0; }
       e.gassed = 0.15;
       if (Math.random() < dt * 0.8) addFloater(e.x, e.y - e.r - 6, '🤢', '#fff');
     }

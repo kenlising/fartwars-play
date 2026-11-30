@@ -20,6 +20,7 @@ function mpDraw() {
     drawMpPlayers();
     drawClouds();
     drawParticles();
+    drawFeel();
     drawFloaters();
     ctx.restore();
     drawMpHud();
@@ -114,6 +115,7 @@ function drawMpHud() {
   drawGasGauge();
   drawSkillButton(player.skillCd);
   drawTouchControls(mp.camX, mp.camY);
+  drawCallout(); // kill streaks (feel.js)
 
   if (s.ph === 'lobby') return drawLobby();
 

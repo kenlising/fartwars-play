@@ -24,6 +24,7 @@ The files are plain scripts that share globals, loaded in the order listed in
 | `js/input.js` | Keyboard, mouse, and the on-screen thumbsticks on phones |
 | `js/config.js` | **All the numbers to tweak**: guns, foods, animals, enemies, waves, sounds, multiplayer rules |
 | `js/effects.js` | Particles, screen shake, pop-up text |
+| `js/feel.js` | Damage numbers, deflating knockouts, kill-streak callouts, hit-pause, phone buzz |
 | `js/fart-synth.js` | Builds fart sounds from scratch |
 | `js/sounds.js` | Plays the recordings in `sounds/` plus the built farts; M mutes |
 | `js/player.js` | Classic: moving the player, switching weapons, drawing them |
@@ -93,7 +94,8 @@ and take about two minutes. Publishing always commits with your private GitHub
 
 ## Privacy and security
 
-- The game stores only the player's chosen name, animal and mute setting, on their own device.
+- The game stores only the player's chosen name, animal, mute setting and best Classic score,
+  on their own device.
 - Multiplayer connects players' browsers directly, so the host can see each player's IP
   address and everyone can see the host's. The game warns about this in the multiplayer menu.
 - Data from other players is never trusted: it is checked and size-limited

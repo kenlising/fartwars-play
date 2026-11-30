@@ -53,6 +53,7 @@ cv.addEventListener('pointerdown', e => {
   if (state === 'look') { lookTap(p.x, p.y); return; }
   if (state === 'dead') { if (canStart()) state = 'menu'; return; }
   if (state === 'mp' && mpTap(p.x, p.y)) return;
+  if (state === 'play' && paused) { if (inside(p.x, p.y, soundRect())) sfx.toggleMute(); else setPaused(false); return; }
   if (state === 'play' && hudTap(p.x, p.y)) return;
 
   if (isMouse) { mouse.down = true; return; }
