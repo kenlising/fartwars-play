@@ -1,5 +1,5 @@
 // Overall game flow: starting, waves, game over.
-// state is 'menu', 'play' or 'dead' (classic mode), or 'mp' (multiplayer, see js/mp/).
+// state is 'menu', 'play' or 'dead' (classic mode), or 'mpmenu' / 'mp' (multiplayer, see js/mp/).
 let state = 'menu';
 let wave = 0;
 let score = 0;

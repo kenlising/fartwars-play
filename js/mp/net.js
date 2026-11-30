@@ -14,8 +14,9 @@
 // every player can see the host's (that's how browsers find each other). Nothing
 // else about a player is shared: just the name they pick.
 const net = (() => {
-  // pinned version + integrity hash: the browser refuses the file if it was ever altered
-  const LIB = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+  // PeerJS 1.5.4, bundled with the game (js/vendor) so no outside code host is involved.
+  // The integrity hash makes the browser refuse the file if it is ever altered.
+  const LIB = 'js/vendor/peerjs.min.js';
   const LIB_SRI = 'sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR';
   const OPTS = {
     debug: 0,

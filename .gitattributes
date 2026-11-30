@@ -1,0 +1,2 @@
+# Bundled libraries must stay byte-for-byte identical, or their integrity check fails.
+js/vendor/*.js -text

@@ -1,0 +1,34 @@
+// Multiplayer: checking data that arrives from the host.
+// A host could be modified to send anything, so every value is checked for type
+// and range, lists are capped, and unknown fields are dropped.
+
+const chk = {
+  num: (v, lo, hi, d = 0) => (typeof v === 'number' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d),
+  int: (v, lo, hi, d = 0) => (Number.isInteger(v) && v >= lo && v <= hi ? v : d),
+  id: v => (typeof v === 'string' ? v.slice(0, 64) : ''),
+  color: v => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : '#cccccc'),
+  list: (v, max) => (Array.isArray(v) ? v.slice(0, max) : []),
+};
+const WX = v => chk.num(v, -300, MULTIPLAYER.world.w + 300);
+const WY = v => chk.num(v, -300, MULTIPLAYER.world.h + 300);
+const GUN = v => chk.int(v, 0, GUNS.length - 1);
+
+function checkSnapshot(s) {
+  return {
+    ph: ['lobby', 'play', 'end'].includes(s.ph) ? s.ph : 'lobby',
+    nx: chk.id(s.nx),
+    tl: chk.num(s.tl, 0, 3600), et: chk.num(s.et, 0, 600), lt: chk.num(s.lt, -1, 600, -1),
+    pl: chk.list(s.pl, MULTIPLAYER.maxPlayers + 2).filter(p => p && typeof p === 'object' && typeof p.id === 'string').map(p => ({
+      id: chk.id(p.id), n: cleanPlayerName(p.n) || 'Farter', c: chk.color(p.c),
+      x: WX(p.x), y: WY(p.y), a: chk.num(p.a, -7, 7),
+      hp: chk.num(p.hp, 0, PLAYER.maxHp), gas: chk.num(p.gas, 0, PLAYER.maxGas), g: GUN(p.g),
+      o: GUNS.map((g, i) => i === 0 || !!(Array.isArray(p.o) && p.o[i])),
+      al: p.al ? 1 : 0, rt: chk.num(p.rt, 0, 60), pr: p.pr ? 1 : 0,
+      s: chk.num(p.s, 0, 1e6), k: chk.int(p.k, 0, 1e6), d: chk.int(p.d, 0, 1e6), sq: chk.int(p.sq, 0, 1e9),
+    })),
+    fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),
+    gn: chk.list(s.gn, 20).filter(Array.isArray).map(g => [WX(g[0]), WY(g[1]), chk.int(g[2], 1, GUNS.length - 1, 1)]),
+  };
+}
+
+const checkPuffs = v => chk.list(v, 40).filter(Array.isArray).map(p => [WX(p[0]), WY(p[1]), chk.num(p[2], 1, 200, 30)]);
