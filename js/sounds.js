@@ -9,6 +9,14 @@ const sfx = (() => {
   try { muted = localStorage.getItem('fartwars-muted') === '1'; } catch (e) {}
   const lastPlayed = {};
 
+  // iPhones normally silence web audio when the ring/silent switch is on silent.
+  // 'playback' makes the game sound like a video does instead (the in-game mute still works).
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+
+  function wake() { // restart audio (older iPhones don't return a promise here)
+    try { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+
   function unlock() {
     if (!actx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -26,11 +34,18 @@ const sfx = (() => {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
       loadSamples();
     }
-    if (actx.state === 'suspended') actx.resume();
+    // 'suspended' before the first tap; 'interrupted' on iPhones after a call, locking
+    // the screen or switching apps. Either way, restart it.
+    if (actx.state !== 'running') wake();
   }
   addEventListener('pointerdown', unlock);
   addEventListener('touchend', unlock); // some phones (iPhone) only allow audio to start on touchend
+  addEventListener('click', unlock);
   addEventListener('keydown', unlock);
+  // coming back to the game: try to restart audio straight away (the next tap also does)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && actx && actx.state !== 'running') wake();
+  });
 
   function toggleMute() {
     muted = !muted;
