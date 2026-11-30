@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<!-- Security: only allow the game's own files, the pinned multiplayer library and the
+     matchmaking service. Blocks injected scripts and sending data anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; worker-src blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Fart Wars</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<!-- Load order matters: each file uses things defined in the files above it. -->
+<script src="js/canvas.js"></script>
+<script src="js/input.js"></script>
+<script src="js/config.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/sounds.js"></script>
+<script src="js/player.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/enemies.js"></script>
+<script src="js/pickups.js"></script>
+<script src="js/clouds.js"></script>
+<script src="js/food.js"></script>
+<script src="js/mp/host.js"></script>
+<script src="js/mp/net.js"></script>
+<script src="js/mp/client.js"></script>
+<script src="js/game.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

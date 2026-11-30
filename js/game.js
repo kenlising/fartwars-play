@@ -1,0 +1,62 @@
+// Overall game flow: starting, waves, game over.
+// state is 'menu', 'play' or 'dead' (classic mode), or 'mp' (multiplayer, see js/mp/).
+let state = 'menu';
+let wave = 0;
+let score = 0;
+let waveTimer = 0;
+let deadTimer = 0;   // short pause after dying so a stray tap doesn't instantly restart
+
+function canStart() {
+  return state === 'menu' || deadTimer <= 0;
+}
+
+function start() {
+  state = 'play';
+  resetTouch();
+  player = createPlayer();
+  bullets = []; enemies = []; pickups = []; clouds = []; foods = [];
+  particles = []; rings = []; floaters = [];
+  wave = 0; score = 0; shake = 0;
+  waveTimer = WAVES.firstDelay;
+  foodTimer = FOOD_SPAWN.every;
+  for (let i = 0; i < FOOD_SPAWN.startCount; i++) spawnFood();
+}
+
+function spawnWave() {
+  wave++;
+  sfx.wave();
+  const n = WAVES.baseCount + wave * WAVES.perWave;
+  for (let i = 0; i < n; i++) spawnEnemy(wave);
+}
+
+function update(dt) {
+  if (state === 'mp') return mpUpdate(dt); // multiplayer has its own loop (js/mp/client.js)
+  updateEffects(dt);
+  updateClouds(dt);
+  deadTimer -= dt;
+  if (state !== 'play') return;
+
+  updatePlayer(dt);
+  updateBullets(dt);
+  updateEnemies(dt);
+  applyGasDamage(dt);
+  cleanupBullets();      // rockets explode here
+  removeDeadEnemies();
+  updatePickups(dt);
+  updateFood(dt);
+
+  // next wave once the screen is clear
+  if (enemies.length === 0) {
+    waveTimer -= dt;
+    if (waveTimer <= 0) { spawnWave(); waveTimer = WAVES.betweenDelay; }
+  }
+
+  if (player.hp <= 0) {
+    state = 'dead';
+    deadTimer = 1;
+    mouse.down = false;
+    resetTouch();
+    sfx.death();
+    burst(player.x, player.y, '#4fc3f7', 40, 350);
+  }
+}

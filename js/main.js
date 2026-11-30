@@ -1,0 +1,11 @@
+// Main loop: update then draw, once per animation frame.
+let last = performance.now();
+
+function loop(t) {
+  const dt = Math.min(0.033, (t - last) / 1000); // cap the step so a lag spike doesn't teleport things
+  last = t;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);

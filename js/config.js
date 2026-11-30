@@ -1,0 +1,100 @@
+// Game balance lives here. Tweak these numbers to change how the game feels.
+
+// Weapons, in slot order (keys 1-4). Every gun runs on the same gas tank.
+//   delay: seconds between shots   dmg: damage per hit   speed: projectile speed (px/s)
+//   spread: random aim wobble (radians)   pellets: projectiles per shot
+//   cost: gas used per shot (the tank holds PLAYER.maxGas)
+//   life: seconds a projectile flies before fading (default 1.2)
+//   tag: short label shown on the gun's pickup   sound: which shot sound to play (see sounds.js)
+//   cloud: leaves a fart cloud that hurts enemies standing in it
+//     count: number of puffs   reach: how far the puffs spread (px)   radius: puff size (px)
+//     duration: seconds the cloud lingers   dps: damage per second to enemies inside
+//   rocket: the shot flies to where you aimed (or the first enemy it hits) and explodes
+//     blastRadius: explosion size (px)   blastDmg: damage at the centre of the blast
+const GUNS = [
+  { name: 'Fart Pistol',  tag: 'P',  sound: 'pistol',  delay: 0.28, dmg: 25, speed: 900,  spread: 0.03, pellets: 1, cost: 2,   color: '#d4dc5a' },
+  { name: 'Fart SMG',     tag: 'S',  sound: 'smg',     delay: 0.07, dmg: 12, speed: 1000, spread: 0.10, pellets: 1, cost: 0.8, color: '#9be06a' },
+  { name: 'Fart Shotgun', tag: 'SG', sound: 'shotgun', delay: 0.75, dmg: 14, speed: 800,  spread: 0.35, pellets: 8, cost: 7,   color: '#c9b04a',
+    life: 0.35,
+    cloud: { count: 8, reach: 170, radius: 34, duration: 3, dps: 18 } },
+  { name: 'Fartzooka',    tag: 'Z',  sound: 'zooka',   delay: 1.2,  dmg: 0,  speed: 650,  spread: 0,    pellets: 1, cost: 22,  color: '#9a7440',
+    life: 1.1,
+    rocket: { blastRadius: 120, blastDmg: 140 },
+    cloud: { count: 14, reach: 150, radius: 55, duration: 6, dps: 25 } },
+];
+
+// Recorded sounds. Gun sounds are matched by the gun's `sound` name above; 'eat' plays when you eat food.
+// Anything not listed here uses the built-in synthesised sound from sounds.js.
+//   file: path to the audio file   vol: volume (0-1)
+//   maxVoices: most copies allowed to play at once (the oldest is cut off)
+//   vary: random pitch change per play (0.05 = up to 5% higher/lower)
+const SOUND_FILES = {
+  pistol:  { file: 'sounds/fart-3.mp3',  vol: 0.9 },
+  smg:     { file: 'sounds/fart-3.mp3',  vol: 0.55, maxVoices: 4, vary: 0.06 },
+  shotgun: { file: 'sounds/fart-5.mp3',  vol: 1.0,  maxVoices: 2 },
+  zooka:   { file: 'sounds/fart-29.mp3', vol: 1.0,  maxVoices: 2 },
+  eat:     { file: 'sounds/nomnomnomnom.mp3', vol: 1.0, maxVoices: 1 },
+};
+
+// Gassy food scattered around the map. Walk over it to refill your gas tank.
+//   gas: how much it refills   weight: how often it spawns compared to the others
+const FOODS = [
+  { name: 'Canned Beans', icon: '🥫', gas: 45, weight: 1 },
+  { name: 'Broccoli',     icon: '🥦', gas: 30, weight: 2 },
+  { name: 'Ice Cream',    icon: '🍦', gas: 25, weight: 2 },
+  { name: 'Oats',         icon: '🥣', gas: 20, weight: 3 },
+  { name: 'Soda',         icon: '🥤', gas: 15, weight: 3 },
+];
+
+const FOOD_SPAWN = {
+  startCount: 4,        // food on the map when a game starts
+  max: 6,               // never more than this many on the map at once
+  every: 3.5,           // seconds between new food spawns
+};
+
+// Enemy types.
+//   minWave: first wave it can appear in   chance: odds of spawning (checked top to bottom)
+//   The last entry is the fallback when no other type is picked.
+const ENEMY_TYPES = [
+  { kind: 'tank',   minWave: 3, chance: 0.15, r: 26, hp: 200, speed: 45,  dmg: 25, color: '#9b59b6', pts: 50 },
+  { kind: 'runner', minWave: 2, chance: 0.25, r: 11, hp: 25,  speed: 100, dmg: 8,  color: '#fc9867', pts: 15 },
+  { kind: 'grunt',  minWave: 1, chance: 1,    r: 16, hp: 50,  speed: 75,  dmg: 12, color: '#e74c3c', pts: 10 },
+];
+
+const PLAYER = { radius: 16, maxHp: 100, speed: 260, maxGas: 100 };
+
+const WAVES = {
+  baseCount: 4,         // enemies in wave 0
+  perWave: 2,           // extra enemies each wave
+  hpGrowth: 0.08,       // enemies get 8% more health each wave
+  firstDelay: 1.5,      // seconds before wave 1
+  betweenDelay: 2.5,    // seconds between waves
+};
+
+// Multiplayer battle royale.
+const MULTIPLAYER = {
+  siteUrl: 'https://kenlising.github.io/fartwars-play/', // the free public site (multiplayer can't run inside Claude)
+  matchSeconds: 300,      // 5-minute matches
+  killPoints: 1,          // for landing the killing blow
+  assistPoints: 0.5,      // for anyone else who damaged the player who died
+  world: { w: 1800, h: 1200 }, // arena size, the same for every player whatever their screen
+  maxPlayers: 10,         // per room or quick-play arena
+  minPlayersToStart: 2,
+  quickStartSeconds: 20,  // quick play: lobby countdown once enough players are in
+  arenas: 5,              // quick play: how many public arenas to look through
+  respawnSeconds: 3,
+  spawnProtection: 2,     // seconds you can't be hurt after respawning
+  maxFood: 10, foodEvery: 2.5,
+  maxGunDrops: 4, gunEvery: 6,
+  endScreenSeconds: 15,   // results screen before going back to the lobby
+  peerPrefix: 'fartwars-play-', // matchmaking names on the free PeerJS server
+};
+
+// What enemies drop when they die.
+const DROPS = {
+  healthChance: 0.08,   // chance an enemy drops a health pack
+  gunChance: 0.06,      // chance an enemy drops a gun you don't have yet
+  healAmount: 30,
+  healthLifetime: 10,   // seconds before a drop disappears
+  gunLifetime: 12,
+};

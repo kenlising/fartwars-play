@@ -1,0 +1,19 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #1b1d23;
+  color-scheme: dark;
+  overflow: hidden;
+  overscroll-behavior: none;   /* no pull-to-refresh or bounce on phones */
+  font-family: system-ui, sans-serif;
+}
+
+canvas {
+  display: block;
+  cursor: crosshair;
+  touch-action: none;          /* the game handles all touches itself (no scrolling or zooming) */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none; /* no long-press menu on iPhone */
+  -webkit-tap-highlight-color: transparent;
+}
