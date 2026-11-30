@@ -51,13 +51,35 @@ The files are plain scripts that share globals, loaded in the order listed in
 
 `js/vendor/` holds the PeerJS library that multiplayer uses (see its README).
 
+### Tests and tools
+
+| File | What it does |
+|---|---|
+| `tests/run.js` | Runs all the tests in a hidden Edge or Chrome window |
+| `tests/smoke.js` | Quick checks: everything loads, Classic plays, nothing errors |
+| `tests/multiplayer.js` | Four browser tabs play as four players: rooms, scoring, host takeover and attacks |
+| `tests/browser.js` | Shared helpers the tests use to drive the browser |
+| `tools/publish.js` | Publishes the game to the public site |
+
 ## Common changes
 
 - **Balance** (damage, speed, gas cost, food value, match length, room size): `js/config.js`
 - **Sounds**: put the file in `sounds/` (no `#` in the name), then point to it in
-  `SOUND_FILES` in `js/config.js`
-- **Publishing**: copy `index.html`, `css/`, `js/` and `sounds/` into the public
-  `fartwars-play` repository and push. GitHub Pages updates in about a minute.
+  `SOUND_FILES` in `js/config.js`. Recordings not listed there are never published.
+
+## Testing and publishing
+
+Needs [Node.js](https://nodejs.org) 22 or newer, and Edge or Chrome.
+
+```
+node tests/run.js                                          # test this folder
+node tools/publish.js "What changed"                       # publish to the public site
+node tests/run.js https://kenlising.github.io/fartwars-play/  # test the live site (wait a minute after publishing)
+```
+
+The multiplayer tests use the real matchmaking service, so they need internet access
+and take about two minutes. Publishing always commits with your private GitHub
+"noreply" address, never your personal email.
 
 ## Privacy and security
 
