@@ -5,8 +5,8 @@
 // ---------- where things go (shared by drawing and tap detection) ----------
 
 const soundRect = () => ({ x: W - 150, y: 10, w: 140, h: 34 });
-// The second label down the right edge: Pause (Classic) or Leave (multiplayer).
-const edgeRect2 = () => ({ x: W - 150, y: 46, w: 140, h: 30 });
+// The button under the sound label: Pause (Classic) or Leave (multiplayer).
+const edgeButtonRect = () => ({ x: W - 150, y: 46, w: 140, h: 30 });
 
 // Gun slots: along the bottom, or along the top on touch screens (away from the thumbs).
 function slotRect(i) {

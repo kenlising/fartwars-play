@@ -133,7 +133,7 @@ function mpTap(x, y) {
   if (mp.status !== 'playing') { mpLeave(); return true; }
   if (!mp.snap) return true;
   if (mp.snap.ph === 'end') return true;
-  if (inside(x, y, edgeRect2())) { mpLeave(); return true; }
+  if (inside(x, y, edgeButtonRect())) { mpLeave(); return true; }
   if (mp.snap.ph === 'lobby') {
     const L = lobbyLayout();
     if (inside(x, y, L.name)) { changeNameInLobby(); return true; }

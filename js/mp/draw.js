@@ -41,6 +41,7 @@ function drawMpPlayers() {
 }
 
 const fmtPts = s => (Number.isInteger(s) ? String(s) : s.toFixed(1));
+const ptsWord = s => `${fmtPts(s)} ${s === 1 ? 'point' : 'points'}`; // "1 point", "2.5 points"
 const ranking = () => [...mp.snap.pl].sort((a, b) => b.s - a.s || b.k - a.k || a.d - b.d);
 
 function placeName() {
@@ -54,7 +55,7 @@ function drawMpHud() {
   if (s.ph === 'end') return drawResults();
 
   drawSoundIndicator();
-  drawEdgeLabel(edgeRect2(), touchMode ? '✕ Leave' : '✕ Leave (Esc)');
+  drawEdgeLabel(edgeButtonRect(), touchMode ? '✕ Leave' : '✕ Leave (Esc)');
   drawPlayerHud(!me ? '' : s.ph === 'lobby' ? 'Lobby: practice (no damage)' : `${fmtPts(me.s)} pts   ${me.k} kills   ${me.d} deaths`,
                 mp.camX, mp.camY);
   if (s.ph === 'lobby') return drawLobby();
@@ -105,8 +106,8 @@ function drawResults() {
   drawTitle('MATCH OVER', y0, 44);
   if (!top) return;
 
-  const winner = rows[1] && rows[1].s === top.s ? `It's a tie at ${fmtPts(top.s)} points!`
-    : `🏆 ${isMe(top) ? 'You win' : top.n + ' wins'} with ${fmtPts(top.s)} points!`;
+  const winner = rows[1] && rows[1].s === top.s ? `It's a tie at ${ptsWord(top.s)}!`
+    : `🏆 ${isMe(top) ? 'You win' : top.n + ' wins'} with ${ptsWord(top.s)}!`;
   drawTitle(winner, y0 + 60, 22, '#ffe082');
 
   // table: name on the left, three number columns on the right

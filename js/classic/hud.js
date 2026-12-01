@@ -4,7 +4,7 @@
 function drawClassicHud() {
   drawSoundIndicator();
   if (state === 'menu') return drawMenu();
-  if (state === 'play') { drawEnemyArrows(); drawEdgeLabel(edgeRect2(), touchMode ? '⏸ Pause' : '⏸ Pause (P)'); }
+  if (state === 'play') { drawEnemyArrows(); drawEdgeLabel(edgeButtonRect(), touchMode ? '⏸ Pause' : '⏸ Pause (P)'); }
   drawPlayerHud(`Wave ${wave}   Score ${score}`, cam.x, cam.y);
 
   if (state === 'play' && enemies.length === 0 && wave > 0) {
@@ -21,7 +21,7 @@ function drawClassicHud() {
 // A tap while playing. Returns true if it was used.
 function classicTap(x, y) {
   if (paused) { if (inside(x, y, soundRect())) sfx.toggleMute(); else setPaused(false); return true; }
-  if (inside(x, y, edgeRect2())) { setPaused(true); return true; }
+  if (inside(x, y, edgeButtonRect())) { setPaused(true); return true; }
   return hudTap(x, y);
 }
 

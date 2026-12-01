@@ -187,6 +187,7 @@ function mpUpdate(dt) {
       if (sk.kind === 'roll' || sk.kind === 'stampede') fx.dash = startDash(sk, aim);
       else if (sk.kind === 'leap') fx.leap = startLeap(sk, me.x, me.y, tx, ty, WW, WH);
       else if (sk.kind === 'hibernate') fx.hib = sk.dur;
+      else if (sk.kind === 'bamboo') fx.free = sk.dur; // (so we don't warn about gas during free shots)
     }
   }
 
