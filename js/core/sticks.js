@@ -26,12 +26,14 @@ function fireStickPos() {
 // ---------- fingers on the sticks ----------
 
 // A finger touching down at p grabs whichever stick it's closest to (if it's close enough).
+// A new finger always takes the stick over: if it still seemed held, that finger's
+// lift was never reported, and refusing would leave the stick stuck.
 function grabStick(id, p) {
   const m = moveStickPos(), f = fireStickPos();
   const dm = Math.hypot(p.x - m.x, p.y - m.y), df = Math.hypot(p.x - f.x, p.y - f.y);
   const stick = c => ({ id, ox: c.x, oy: c.y, x: p.x, y: p.y });
-  if (!touch.move && dm < stickGrab() && dm <= df) touch.move = stick(m);
-  else if (!touch.aim && df < stickGrab()) touch.aim = stick(f);
+  if (dm < stickGrab() && dm <= df) touch.move = stick(m);
+  else if (df < stickGrab()) { touch.aim = stick(f); touch.firing = false; touch.target = null; }
   else return;
   try { cv.setPointerCapture(id); } catch (err) {}
 }

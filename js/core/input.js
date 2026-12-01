@@ -8,7 +8,11 @@ addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
   if (e.key === ' ') e.preventDefault(); // stop Space from scrolling the page
 });
-addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+addEventListener('keyup', e => {
+  keys[e.key.toLowerCase()] = false;
+  // Macs don't report other keys being let go while Cmd is held, so they'd stick
+  if (e.key === 'Meta') for (const k in keys) keys[k] = false;
+});
 
 // Taps and clicks on buttons, by screen. Returns true if the tap was used up
 // (otherwise it can fire, or grab a thumbstick on touch screens).
@@ -35,14 +39,16 @@ cv.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
   }
   if (screenTap(p.x, p.y)) return;
-  if (isMouse) mouse.down = true;
+  if (isMouse) { mouse.down = true; try { cv.setPointerCapture(e.pointerId); } catch (err) {} } // hear the release even outside the window
   else grabStick(e.pointerId, p);
 });
 
 addEventListener('pointermove', e => {
   const p = eventToGame(e);
-  if (e.pointerType === 'mouse') { mouse.x = p.x; mouse.y = p.y; }
-  else moveStick(e.pointerId, p);
+  if (e.pointerType === 'mouse') {
+    mouse.x = p.x; mouse.y = p.y;
+    if (!(e.buttons & 1)) mouse.down = false; // the button was let go somewhere we didn't hear about
+  } else moveStick(e.pointerId, p);
 });
 
 function endPointer(e) {
@@ -51,12 +57,30 @@ function endPointer(e) {
 }
 addEventListener('pointerup', endPointer);
 addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', e => { if (e.pointerType !== 'mouse') releaseStick(e.pointerId); });
+// Last fingers off the screen: let go of both sticks, even if a lift went unreported
+// (edge swipes, notifications and system gestures can swallow one).
+addEventListener('touchend', e => { if (!e.touches.length) resetTouch(); }, { passive: true });
+addEventListener('touchcancel', e => { if (!e.touches.length) resetTouch(); }, { passive: true });
+// Switching to another window or app: let-gos happen there and we never hear them.
+addEventListener('blur', () => releaseAll());
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
 // Lets go of everything (when a screen changes, so nothing keeps firing or walking).
 function releaseAll() {
   resetTouch();
   mouse.down = false;
+  for (const k in keys) keys[k] = false;
+}
+
+// Asks a question in a browser pop-up (null if cancelled or blocked). Anything held
+// when it opened is let go, because the pop-up swallows the release.
+function askText(question, answer = '') {
+  let v = null;
+  try { v = prompt(question, answer); } catch (e) {}
+  releaseAll();
+  return v;
 }
 
 // Movement direction from WASD and/or the left thumbstick (length up to 1).

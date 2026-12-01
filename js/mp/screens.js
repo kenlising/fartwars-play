@@ -51,8 +51,7 @@ function mpMenuTap(x, y) {
   if (inside(x, y, L.quick)) mpStart({ type: 'quick' });
   else if (inside(x, y, L.create)) mpStart({ type: 'create' });
   else if (inside(x, y, L.join)) {
-    let code = null;
-    try { code = prompt('Enter the 5-character room code:'); } catch (e) {}
+    const code = askText('Enter the 5-character room code:');
     if (code === null) return;
     const clean = net.cleanCode(code);
     if (clean) mpStart({ type: 'join', code: clean });

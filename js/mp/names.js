@@ -21,8 +21,7 @@ function cleanPlayerName(s) {
 let playerName = cleanPlayerName(store.get(MP_NAME_KEY)) || randomName();
 
 function changeName() {
-  let n = null;
-  try { n = prompt('Your name in multiplayer (up to 16 letters).\nTip: pick a nickname, not your real name.', playerName); } catch (e) {}
+  let n = askText('Your name in multiplayer (up to 16 letters).\nTip: pick a nickname, not your real name.', playerName);
   if (n === null) return false;
   n = cleanPlayerName(n);
   if (!n) return false;
@@ -54,7 +53,7 @@ function inviteLink(code) {
 
 function copyInvite(code) {
   const link = inviteLink(code);
-  const fallback = () => { try { prompt('Copy this invite link:', link); } catch (e) {} };
+  const fallback = () => askText('Copy this invite link:', link);
   try {
     navigator.clipboard.writeText(link).then(() => showToast('Invite link copied!'), fallback);
   } catch (e) { fallback(); }
