@@ -80,6 +80,15 @@ function stormLine(timeLeft) {
   return timeLeft > STORM.holdLast ? '💨 Fart Storm closing in' : '💨 Final circle';
 }
 
+// How loud the storm's rumble is for us: full outside, fading in over the last
+// STORM.rumbleNear units inside the edge, silent otherwise (sounds.js plays it).
+function stormRumble() {
+  const s = mp.snap, me = mp.me;
+  if (state !== 'mp' || mp.status !== 'playing' || !s || !s.st || s.ph !== 'play' || !me || !me.alive) return 0;
+  const past = Math.hypot(me.x - s.st[0], me.y - s.st[1]) - s.st[2]; // how far past the edge
+  return past > 0 ? 1 : clamp(1 + past / STORM.rumbleNear, 0, 1) * 0.3;
+}
+
 // You're in the gas: a warning, and an arrow from you to the safe circle.
 function drawStormWarning(st, me, camX, camY) {
   const z = viewZoom(), sx = (me.x - camX) * z, sy = (me.y - camY) * z;

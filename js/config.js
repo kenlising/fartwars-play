@@ -157,6 +157,7 @@ const STORM = {
   holdLast: 30,     // the final circle: this many seconds at the end
   endRadius: 280,   // size of the final circle
   dps: 6, dpsMax: 16, // damage a second outside it, growing as it closes
+  rumbleNear: 200,  // its rumble starts this close to the edge, inside
 };
 
 // What enemies drop when they die.

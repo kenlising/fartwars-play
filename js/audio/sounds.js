@@ -225,6 +225,41 @@ const sfx = (() => {
     n.start(t, Math.random()); n.stop(t + dur + 0.05);
   }
 
+  // ---------- the Fart Storm's rumble (one steady sound, faded up and down) ----------
+  // Low noise through a growling filter that slowly rolls, with a grumbling wobble.
+  // Built the first time it's needed, then left running (silent when not wanted).
+  let rum = null;
+  function buildRumble() {
+    const n = actx.createBufferSource();
+    n.buffer = noiseBuf; n.loop = true;
+    const lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 220; lp.Q.value = 6;
+    const wob = actx.createGain(), out = actx.createGain();
+    out.gain.value = 0;
+    const lfo = (hz, depth, param) => { // a slow wave moving a setting up and down
+      const o = actx.createOscillator(), d = actx.createGain();
+      o.frequency.value = hz; d.gain.value = depth;
+      o.connect(d); d.connect(param); o.start();
+    };
+    lfo(0.6, 90, lp.frequency); // rolling
+    lfo(3.5, 0.3, wob.gain);    // grumbling
+    n.connect(lp); lp.connect(wob); wob.connect(out); out.connect(master);
+    n.start();
+    return out;
+  }
+  // level: 0 (silent) to 1 (in the storm). Call every frame; it fades smoothly.
+  function rumble(level) {
+    if (!actx) return;
+    const target = muted || document.hidden ? 0 : level;
+    if (!rum && target <= 0) return;
+    if (!rum) rum = buildRumble();
+    rum.gain.setTargetAtTime(target * 0.5, actx.currentTime, 0.25);
+    // in the gas: now and then a deep, gassy burp
+    if (target >= 1 && Math.random() < 0.02 && ok('rumble-burp', 1.4)) {
+      fart({ dur: 0.6, pitch: 55, end: 38, wet: 0.4, sputter: 0.4, jitter: 0.3, cutoff: 500, vol: 0.35, body: 8 });
+    }
+  }
+
   // ---------- the game's sounds ----------
   // Fart settings: pitch/end (Hz, start→finish), dur (seconds), wet (juiciness),
   // sputter (how much it splutters out at the end), jitter (how uneven), cutoff (muffle).
@@ -252,6 +287,7 @@ const sfx = (() => {
     // which recorded files have loaded, and how ('buffer' online, 'audio' from disk)
     get loaded() { return Object.fromEntries(Object.entries(samples).map(([k, s]) => [k, s.buffer ? 'buffer' : 'audio'])); },
     toggleMute,
+    rumble,
 
     shot(kind) {
       if (!ok('shot')) return;

@@ -6,6 +6,7 @@ function loop(t) {
   last = t;
   update(dt);
   draw();
+  sfx.rumble(stormRumble()); // the Fart Storm's rumble (mp/storm.js)
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
