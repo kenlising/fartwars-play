@@ -4,7 +4,9 @@
 function mpDraw() {
   if (state === 'mpmenu') return drawMpMenu();
   if (mp.status === 'playing' && mp.snap) {
-    drawWorld(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY, { actors: drawMpPlayers });
+    const st = mp.snap.st;
+    drawWorld(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY,
+              { actors: drawMpPlayers, over: st && (() => drawStorm(st, MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY)) });
     drawMpHud();
   } else {
     clearScreen();
@@ -64,12 +66,17 @@ function drawMpHud() {
   const t = Math.ceil(s.tl);
   textStyle(28, t <= 30 && (performance.now() / 400 | 0) % 2 ? '#ff5252' : '#fff', { bold: true, align: 'center' });
   ctx.fillText(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, W / 2, 14);
+  const storm = stormLine(s.tl);
+  if (storm) { textStyle(14, '#c8e65a', { bold: true, align: 'center' }); ctx.fillText(storm, W / 2, 46); }
+  if (s.st && me && me.al && mp.me.alive && outsideStorm({ x: s.st[0], y: s.st[1], r: s.st[2] }, mp.me.x, mp.me.y)) {
+    drawStormWarning(s.st, mp.me, mp.camX, mp.camY);
+  }
 
   // kill feed
   textStyle(14, '#ddd', { align: 'center' });
   mp.feed.forEach((f, i) => {
     ctx.globalAlpha = Math.min(1, f.t);
-    ctx.fillText(`${f.killer} 💨 ${f.victim}`, W / 2, 50 + i * 20);
+    ctx.fillText(`${f.killer} 💨 ${f.victim}`, W / 2, 68 + i * 20);
   });
   ctx.globalAlpha = 1;
 

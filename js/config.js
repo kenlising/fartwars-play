@@ -151,6 +151,14 @@ const MULTIPLAYER = {
   peerPrefix: 'fartwars-play-', // matchmaking names on the free PeerJS server
 };
 
+// The Fart Storm: gas closing in during a multiplayer match (js/mp/storm.js).
+const STORM = {
+  startAfter: 40,   // seconds into the match before it starts closing in
+  holdLast: 30,     // the final circle: this many seconds at the end
+  endRadius: 280,   // size of the final circle
+  dps: 6, dpsMax: 16, // damage a second outside it, growing as it closes
+};
+
 // What enemies drop when they die.
 const DROPS = {
   healthChance: 0.08,   // chance an enemy drops a health pack

@@ -6,7 +6,8 @@ https://kenlising.github.io/fartwars-play/
 - **Classic**: survive waves of enemies on your own.
 - **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
 - **Multiplayer**: a 3-minute battle royale for up to 10 players. A kill is worth 1 point,
-  and helping with a kill (an assist) is worth 0.5.
+  and helping with a kill (an assist) is worth 0.5. After 40 seconds the **Fart Storm** closes in:
+  a wall of gas that hurts anyone outside the shrinking safe circle.
 
 No build step and no installs: open `index.html` in a browser to play Classic.
 Multiplayer needs the page served over the web (for example on GitHub Pages).
@@ -47,6 +48,7 @@ written once.
 
 | File | What it does |
 |---|---|
+| `storm.js` | The Fart Storm: how the safe circle shrinks (host) and how it looks (everyone) |
 | `host-skills.js` | What each animal skill does in multiplayer (the host decides) |
 | `host.js` | The match referee. Runs only in the hosting player's browser and decides hits, kills and points |
 | `net.js` | Connections between players, matchmaking, room codes, and taking over when a host leaves |
@@ -75,6 +77,7 @@ written once.
 - **Animals**: colours and skill settings (cooldown, size, damage) are in `ANIMALS` in `js/config.js`;
   the shapes are in `js/art/animals.js`. A new kind of skill needs code in `js/classic/skills.js`
   (Classic) and `js/mp/host-skills.js` (multiplayer), plus its look in `js/skills/skill-look.js`
+- **Fart Storm** (when it starts, final size, damage): `STORM` in `js/config.js`
 - **Something used in two places**: put it in `js/shared/` and call it from both
 - **Sounds**: put the file in `sounds/` (no `#` in the name), then point to it in
   `SOUND_FILES` in `js/config.js`. Recordings not listed there are never published.

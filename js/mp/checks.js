@@ -28,6 +28,7 @@ function checkSnapshot(s) {
     })),
     fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),
     gn: chk.list(s.gn, 20).filter(Array.isArray).map(g => [WX(g[0]), WY(g[1]), chk.int(g[2], 1, GUNS.length - 1, 1)]),
+    st: Array.isArray(s.st) ? [WX(s.st[0]), WY(s.st[1]), chk.num(s.st[2], 0, 5000)] : null, // the storm's safe circle
   };
 }
 

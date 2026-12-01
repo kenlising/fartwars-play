@@ -5,7 +5,7 @@
 // and sends the host their position, aim and trigger. The host fires their guns,
 // moves the farts, applies damage and sends everyone:
 //   - "ev"   events as they happen (shots, hits, explosions, kills, food eaten)
-//   - "snap" a snapshot ~15 times a second (players, food, gun drops, the clock)
+//   - "snap" a snapshot ~15 times a second (players, food, gun drops, the clock, the storm)
 //
 // Scoring: the killing blow = MULTIPLAYER.killPoints; everyone else who damaged
 // the victim since their last respawn = MULTIPLAYER.assistPoints each.
@@ -30,6 +30,7 @@ function createHost(out, opts = {}) {
     bullets: [], clouds: [], foods: [], guns: [],
     match: 0, phase: 'lobby', time: M.matchSeconds, endT: 0, lobbyT: null,
     nextId: 1, foodT: 0, gunT: 0, snapT: 0,
+    storm: null, // the Fart Storm while a match is on (storm.js)
     events: [],
   };
 
@@ -44,11 +45,11 @@ function createHost(out, opts = {}) {
     return COLORS.find(c => !used.has(c)) || COLORS[S.players.size % COLORS.length];
   }
 
-  // Pick the spot (out of a few random tries) furthest from everyone else.
+  // Pick the spot (out of a few random tries, inside the storm's circle) furthest from everyone else.
   function spawnPoint() {
     let best = null, bestD = -1;
     for (let i = 0; i < 12; i++) {
-      const x = 80 + Math.random() * (WW - 160), y = 80 + Math.random() * (WH - 160);
+      const { x, y } = safeSpot(S.storm, WW, WH, 80);
       let d = Infinity;
       for (const p of S.players.values()) if (p.alive) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
       if (d > bestD) { bestD = d; best = { x, y }; }
@@ -223,11 +224,17 @@ function createHost(out, opts = {}) {
     }
   }
 
+  // The Fart Storm: everyone outside the safe circle loses health (no one gets the kill).
+  function stormDamage(dt) {
+    if (!S.storm) return;
+    const dps = closeStorm(S.storm, S.time);
+    if (dps > 0 && !S.storm.on) { S.storm.on = true; emit({ k: 'storm' }); }
+    for (const v of S.players.values()) if (v.alive && outsideStorm(S.storm, v.x, v.y)) damage(v, dps * dt, null);
+  }
+
   // ---------- pickups ----------
 
-  function randomSpot() {
-    return { x: 60 + Math.random() * (WW - 120), y: 60 + Math.random() * (WH - 120) };
-  }
+  const randomSpot = () => safeSpot(S.storm, WW, WH, 60); // food and guns drop inside the storm's circle
 
   function updatePickups(dt) {
     S.foodT -= dt;
@@ -269,6 +276,7 @@ function createHost(out, opts = {}) {
     S.phase = 'play';
     S.time = M.matchSeconds;
     S.bullets = []; S.clouds = []; S.foods = []; S.guns = [];
+    S.storm = newStorm(WW, WH);
     for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; respawn(p); }
     emit({ k: 'start', m: S.match });
   }
@@ -290,13 +298,14 @@ function createHost(out, opts = {}) {
       })),
       fd: S.foods.map(f => [r1(f.x), r1(f.y), f.type]),
       gn: S.guns.map(g => [r1(g.x), r1(g.y), g.g]),
+      st: S.storm ? [r1(S.storm.x), r1(S.storm.y), r1(S.storm.r)] : null,
     };
   }
 
   function tick(dt) {
     if (S.phase === 'play') {
       S.time -= dt;
-      if (S.time <= 0) { S.phase = 'end'; S.endT = M.endScreenSeconds; emit({ k: 'end', m: S.match }); }
+      if (S.time <= 0) { S.phase = 'end'; S.storm = null; S.endT = M.endScreenSeconds; emit({ k: 'end', m: S.match }); }
     } else if (S.phase === 'end') {
       S.endT -= dt;
       if (S.endT <= 0) { S.phase = 'lobby'; S.lobbyT = null; }
@@ -322,6 +331,7 @@ function createHost(out, opts = {}) {
     skills.update(dt);
     updateBullets(dt);
     updateClouds(dt);
+    stormDamage(dt);
     updatePickups(dt);
 
     if (S.events.length) { out(null, { t: 'ev', e: S.events }); S.events = []; }

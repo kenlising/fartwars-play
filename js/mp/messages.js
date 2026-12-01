@@ -44,6 +44,7 @@ function hostOut(toId, msg) {
 // ---------- messages from the host ----------
 
 function nameOf(id) {
+  if (id === '') return 'the Fart Storm'; // (knockouts with no killer)
   const p = mp.snap && mp.snap.pl.find(q => q.id === id);
   return p ? p.n : 'Someone';
 }
@@ -138,7 +139,7 @@ function onEvent(e) {
     case 'kill': {
       const killer = chk.id(e.killer), victim = chk.id(e.victim);
       const assists = chk.list(e.assists, 20).map(chk.id);
-      mp.feed.unshift({ killer: nameOf(killer), victim: nameOf(victim), t: 5 });
+      mp.feed.unshift({ killer: killer ? nameOf(killer) : '☠ Storm', victim: nameOf(victim), t: 5 });
       mp.feed.length = Math.min(mp.feed.length, 4);
       const x = WX(e.x), y = WY(e.y);
       const vp = mp.snap && mp.snap.pl.find(q => q.id === victim);
@@ -175,6 +176,10 @@ function onEvent(e) {
         player.gun = g;
         gotGunEffects(mp.me.x, mp.me.y, g);
       }
+      break;
+    case 'storm':
+      showToast('💨 The Fart Storm is closing in!');
+      sfx.wave();
       break;
     case 'start':
       mp.feed = [];

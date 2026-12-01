@@ -26,7 +26,7 @@ function drawFloor(ww, wh, camX, camY) {
 //   floor, food, pickups, under(), bullets, carrots, actors(), gas clouds, effects.
 // under/actors: the mode's own things (Classic: enemies, then you; multiplayer: the players).
 // empty: just the floor and effects (behind the main menu).
-function drawWorld(ww, wh, camX, camY, { under = null, actors = null, empty = false } = {}) {
+function drawWorld(ww, wh, camX, camY, { under = null, actors = null, over = null, empty = false } = {}) {
   clearScreen(); // outside the arena
   ctx.save();
   ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); // screen shake
@@ -41,6 +41,7 @@ function drawWorld(ww, wh, camX, camY, { under = null, actors = null, empty = fa
     drawCarrots();
     if (actors) actors();
     drawClouds(); // gas goes on top, so things look like they're inside it
+    if (over) over();
   }
   drawParticles();
   drawFeel();    // damage numbers and deflating knockouts (effects/feel.js)
