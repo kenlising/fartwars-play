@@ -1,6 +1,7 @@
 // Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The game's screens, and Classic's flow: starting, waves, pausing, game over, best score.
-// state: 'menu', 'look' (choosing an animal), 'play' / 'dead' (Classic), 'mpmenu' / 'mp' (multiplayer, js/mp/).
+// state: 'menu', 'look' (choosing an animal), 'play' / 'dead' (Classic), 'swarm' (Bean Swarm, js/swarm/),
+// 'mpmenu' / 'mp' (multiplayer, js/mp/).
 let state = 'menu';
 let wave = 0;
 let score = 0;
@@ -15,13 +16,7 @@ const updateCamera = () => Object.assign(cam, followCamera(player.x, player.y, C
 // ---------- best wave and score (kept on this device only) ----------
 
 const BEST_KEY = 'fartwars-best';
-const cleanCount = v => (Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e9) : 0);
-function loadBest() {
-  try {
-    const b = JSON.parse(store.get(BEST_KEY) || '{}');
-    return { wave: cleanCount(b && b.wave), score: cleanCount(b && b.score) };
-  } catch (e) { return { wave: 0, score: 0 }; } // damaged: start fresh
-}
+const loadBest = () => loadRecord(BEST_KEY);
 let best = loadBest();
 let newBest = false; // did the last run beat the best score?
 function saveBest() {
@@ -79,6 +74,7 @@ function gameOver() {
 // Every frame (multiplayer runs its own, js/mp/client.js).
 function update(dt) {
   if (state === 'mp') return mpUpdate(dt);
+  if (state === 'swarm') return swarmUpdate(dt); // Bean Swarm (swarm/game.js)
   // picking an animal in a room's lobby: go back to the room if the match starts or the connection drops
   if (state === 'look' && lookReturn === 'mp' && !(mp.status === 'playing' && mp.snap && mp.snap.ph === 'lobby')) closeLook();
   if (state === 'play' && paused) return;

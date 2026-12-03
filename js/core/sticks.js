@@ -137,13 +137,13 @@ function touchAim(px, py, targets, speed = 900) {
 // The two sticks (always shown on touch screens while playing), and a marker on the
 // auto-aim target. camX/camY: where the camera is.
 function drawTouchControls(camX, camY) {
-  if (!touchMode || (state !== 'play' && state !== 'mp')) return;
+  if (!touchMode || !['play', 'mp', 'swarm'].includes(state)) return;
   if (touch.target) { // a spinning crosshair on whoever you're auto-aiming at
     const z = viewZoom(), t = performance.now() / 300;
     ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc((touch.target.x - camX) * z, (touch.target.y - camY) * z, 26 * z, t, t + Math.PI * 1.5); ctx.stroke();
   }
-  const R = stickR(), gunColor = GUNS[player.gun].color;
+  const R = stickR(), gunColor = GUNS[(player && player.gun) || 0].color;
   for (const [s, c, isFire] of [[touch.move, moveStickPos(), false], [touch.aim, fireStickPos(), true]]) {
     const kx = s ? c.x + clamp((s.x - c.x) / R, -1, 1) * R : c.x; // the knob, under the thumb
     const ky = s ? c.y + clamp((s.y - c.y) / R, -1, 1) * R : c.y;

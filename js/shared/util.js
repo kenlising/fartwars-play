@@ -31,3 +31,12 @@ const store = {
   get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } },
   set(key, value) { try { localStorage.setItem(key, value); } catch (e) {} },
 };
+
+// A best wave and score saved under `key` (Classic and Bean Swarm). A damaged save starts fresh.
+const cleanCount = v => (Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1e9) : 0);
+function loadRecord(key) {
+  try {
+    const b = JSON.parse(store.get(key) || '{}');
+    return { wave: cleanCount(b && b.wave), score: cleanCount(b && b.score) };
+  } catch (e) { return { wave: 0, score: 0 }; }
+}

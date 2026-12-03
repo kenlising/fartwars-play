@@ -25,6 +25,7 @@ function screenTap(x, y) {
     case 'dead': if (canStart()) state = 'menu'; return true;
     case 'mp': return mpTap(x, y);                     // mp/screens.js
     case 'play': return classicTap(x, y);              // classic/hud.js
+    case 'swarm': return swarmTap(x, y);               // swarm/draw.js
   }
   return false;
 }

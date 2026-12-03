@@ -4,6 +4,8 @@ A top-down browser shooter where every weapon is a fart. Play it at
 https://kenlising.github.io/fartwars-play/
 
 - **Classic**: survive waves of enemies on your own.
+- **Bean Swarm**: an arcade shooter. Angry beans, chilis and broccoli fly in, line up and dive at
+  you while you slide along the bottom tooting upwards. Three lives; power-ups drop from divers.
 - **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
 - **Multiplayer**: a 3-minute battle royale for up to 10 players. A kill is worth 1 point,
   and helping with a kill (an assist) is worth 0.5. After 40 seconds the **Fart Storm** closes in:
@@ -30,6 +32,7 @@ written once.
 | `js/world/` | What's in the arena in both modes: floor and draw order (`arena.js`), shots (`bullets.js`), gas clouds, food, pickups, carrots |
 | `js/skills/` | Animal skills: controls, timers and shared rules (`skills.js`), how they look (`skill-look.js`) |
 | `js/screens/` | The main menu (`menu.js`) and "Choose your animal" (`look.js`) |
+| `js/swarm/` | Bean Swarm: the foes, their flight paths and formation (`foes.js`), the game (`game.js`), drawing and taps (`draw.js`) |
 | `js/classic/` | Classic mode: the game flow (`game.js`), you, guns, enemies, items, skills, HUD and drawing |
 | `js/mp/` | Multiplayer (below) |
 
@@ -77,6 +80,7 @@ written once.
 - **Animals**: colours and skill settings (cooldown, size, damage) are in `ANIMALS` in `js/config.js`;
   the shapes are in `js/art/animals.js`. A new kind of skill needs code in `js/classic/skills.js`
   (Classic) and `js/mp/host-skills.js` (multiplayer), plus its look in `js/skills/skill-look.js`
+- **Bean Swarm** (lives, speeds, rows of foes, power-ups): `SWARM` in `js/config.js`
 - **Fart Storm** (when it starts, final size, damage): `STORM` in `js/config.js`
 - **Something used in two places**: put it in `js/shared/` and call it from both
 - **Sounds**: put the file in `sounds/` (no `#` in the name), then point to it in

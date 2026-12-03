@@ -1,11 +1,13 @@
 // Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
-// The main menu, and the "your animal | your name" buttons it shares with the multiplayer menu.
+// The main menu (Classic, Bean Swarm, Multiplayer), and the "your animal | your name" buttons it shares with the multiplayer menu.
 
 function menuLayout() {
   const w = Math.min(340, W - 40), h = 58, x = W / 2 - w / 2, gap = 16;
   const top = Math.max(140, H / 2 - 100);
+  const half = (w - 10) / 2;
   return {
-    classic: { x, y: top, w, h },
+    classic: { x, y: top, w: half, h },
+    swarm: { x: x + half + 10, y: top, w: half, h },
     multi: { x, y: top + h + gap, w, h },
     ...youButtons(x, top + 2 * (h + gap), w),
     textY: top + 2 * (h + gap) + 58,
@@ -15,6 +17,7 @@ function menuLayout() {
 function menuTap(x, y) {
   const L = menuLayout();
   if (inside(x, y, L.classic)) start();
+  else if (inside(x, y, L.swarm)) startSwarm();
   else if (inside(x, y, L.multi)) openMultiplayer();
   else youTap(x, y, L, 'menu');
 }
@@ -25,7 +28,8 @@ function drawMenu() {
   const titleSize = fitFont('FART WARS', 64, W - 40, true);
   drawTitle('FART WARS', L.classic.y - titleSize - 40, 64);
 
-  drawButton(L.classic, 'Classic', '#d4dc5a', { sub: 'Survive waves of enemies' });
+  drawButton(L.classic, 'Classic', '#d4dc5a', { sub: 'Survive the waves' });
+  drawButton(L.swarm, 'Bean Swarm', '#e0b85a', { sub: 'Arcade shooter' });
   drawButton(L.multi, insideClaude ? 'Multiplayer ↗' : pendingCode ? `Join room ${pendingCode}` : 'Multiplayer', '#9be06a',
     { sub: `${MULTIPLAYER.matchSeconds / 60}-min battle royale · up to ${MULTIPLAYER.maxPlayers} players` });
   drawYouButtons(L);

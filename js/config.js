@@ -133,6 +133,34 @@ const WAVES = {
   betweenDelay: 2.5,    // seconds between waves
 };
 
+// Bean Swarm: the arcade mode (js/swarm/). Foods fly in, line up and dive at you.
+const SWARM = {
+  lives: 3, maxLives: 5,
+  speed: 360,            // how fast you slide left and right
+  shotSpeed: 720, shotDelay: 0.24, // your toots: speed, and seconds between them
+  foes: [                // rows of the formation, from the top: art, toughness, points (double while diving)
+    { kind: 'broc',  hp: 2, pts: 150, r: 18 },
+    { kind: 'chili', hp: 1, pts: 80,  r: 15 },
+    { kind: 'chili', hp: 1, pts: 80,  r: 15 },
+    { kind: 'bean',  hp: 1, pts: 50,  r: 14 },
+    { kind: 'bean',  hp: 1, pts: 50,  r: 14 },
+  ],
+  maxCols: 10, gapX: 54, gapY: 42, top: 96, sway: 40, // the formation
+  enterSpeed: 430,       // flying in to their places
+  diveSpeed: 250, diveSpeedPerWave: 15,
+  diveEvery: 3.0, diveEveryMin: 0.8, diveEveryPerWave: 0.25, // seconds between dives, shrinking each wave
+  blobSpeed: 250, blobsPerDive: 1, // gas blobs dropped while diving (+1 every 3 waves)
+  dropChance: 0.18,      // chance a foe shot mid-dive drops a power-up
+  powerups: [            // what drops: weight, and how long it lasts (seconds)
+    { kind: 'triple', icon: '🥫', weight: 5, time: 8, text: 'Triple toot!' },
+    { kind: 'shield', icon: '🥦', weight: 4, text: 'Shield!' },
+    { kind: 'life',   icon: '❤', weight: 1, text: 'Extra life!' },
+  ],
+  respawnDelay: 1.4, safeTime: 2, // after losing a life
+  waveDelay: 2.2,        // between waves
+  waveBonus: 100,        // per wave number, for clearing it
+};
+
 // Multiplayer battle royale.
 // Who made the game (shown on the main menu; see LICENSE).
 const AUTHOR = '© 2026 kenlising · All rights reserved';
