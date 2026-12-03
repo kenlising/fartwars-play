@@ -11,6 +11,7 @@ const edgeButtonRect = () => ({ x: W - 150, y: 46, w: 140, h: 30 });
 
 // Gun slots: along the bottom, or along the top on touch screens (away from the thumbs).
 function slotRect(i) {
+  if (state === 'swarm' && touchMode) return swarmSlotRect(i); // Bean Swarm has its own (swarm/draw.js)
   // bigger on phones held sideways; narrower on phones held upright so all four fit
   const [w, h] = touchMode ? (W > H ? [150, 52] : [115, 46]) : [130, 42];
   return { x: 20 + i * (w + 8), y: touchMode ? 80 : H - 60, w, h };
@@ -20,6 +21,7 @@ function slotRect(i) {
 const hudLift = () => (!touchMode && W < 780 ? 50 : 0);
 
 function skillRect() {
+  if (state === 'swarm' && touchMode) return swarmSkillRect(); // Bean Swarm has its own (swarm/draw.js)
   // touch screens: up and to the left of the fire stick, where the right thumb can reach it
   if (touchMode) {
     const f = fireStickPos(), s = W > H ? 92 : 72; // bigger when the phone is sideways

@@ -26,7 +26,7 @@ const mySkill = () => skillOf(myAnimal);
 let skillPressed = false; // set by a key, right-click or the button; used once by the game
 
 function requestSkill() {
-  if (state === 'play' || state === 'mp') skillPressed = true;
+  if (state === 'play' || state === 'mp' || state === 'swarm') skillPressed = true;
 }
 function takeSkillPress() {
   const p = skillPressed;
@@ -40,11 +40,11 @@ addEventListener('keydown', e => {
 
 // "Not ready yet" message, at most once a second.
 let skillNagT = 0;
-function skillNotReady(x, y, cd) {
+function skillNotReady(x, y, cd, text = null) {
   const now = performance.now();
   if (now - skillNagT < 1000) return;
   skillNagT = now;
-  addFloater(x, y - 34, `${mySkill().name} ready in ${Math.ceil(cd)}s`, '#aaa');
+  addFloater(x, y - 34, text || `${mySkill().name} ready in ${Math.ceil(cd)}s`, '#aaa');
 }
 
 // ---------- the timers each player carries ----------

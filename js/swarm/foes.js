@@ -31,12 +31,12 @@ function followPath(f, dist) {
 
 // ---------- the formation ----------
 
-const shipY = () => H - (touchMode ? (W > H ? 80 : 190) : 70);
+const shipY = () => H - (touchMode ? (W > H ? 80 : 190) : 110); // (above the gun slots on computers)
 const swarmCols = () => clamp(Math.floor((W - 60) / SWARM.gapX), 5, SWARM.maxCols);
 // rows squeeze together on short screens (phones held sideways) to leave room to dodge
 const rowGap = () => clamp((shipY() - 190 - formTop()) / (SWARM.foes.length - 1), 24, SWARM.gapY);
 // below the HUD; higher on short screens (phones held sideways), lower on narrow ones (the HUD spans the width)
-const formTop = () => (W < 640 ? 110 : H < 500 ? 70 : SWARM.top);
+const formTop = () => (touchMode && W < H ? 150 : W < 640 ? 110 : H < 500 ? 70 : SWARM.top); // (upright phones: under the gun slots)
 
 // Where foe f's place in the formation is right now (the whole formation sways).
 // Columns squeeze in if the screen gets narrower mid-wave (a phone turned upright).

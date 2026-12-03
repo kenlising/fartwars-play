@@ -137,13 +137,15 @@ const WAVES = {
 const SWARM = {
   lives: 3, maxLives: 5,
   speed: 360,            // how fast you slide left and right
-  shotSpeed: 720, shotDelay: 0.24, // your toots: speed, and seconds between them
-  foes: [                // rows of the formation, from the top: art, toughness, points (double while diving)
-    { kind: 'broc',  hp: 2, pts: 150, r: 18 },
-    { kind: 'chili', hp: 1, pts: 80,  r: 15 },
-    { kind: 'chili', hp: 1, pts: 80,  r: 15 },
-    { kind: 'bean',  hp: 1, pts: 50,  r: 14 },
-    { kind: 'bean',  hp: 1, pts: 50,  r: 14 },
+  gasRegen: 5,           // gas a second you get back by yourself (guns cost gas as in Classic)
+  // when things unlock: your animal's skill, and each gun (by wave; the Fart Pistol from the start)
+  unlock: { skill: 2, guns: [1, 3, 4, 6] },
+  foes: [                // rows of the formation, from the top: art, health (a pistol toot does 25),
+    { kind: 'broc',  hp: 50, pts: 150, r: 18 },  // points (double while diving)
+    { kind: 'chili', hp: 25, pts: 80,  r: 15 },
+    { kind: 'chili', hp: 25, pts: 80,  r: 15 },
+    { kind: 'bean',  hp: 25, pts: 50,  r: 14 },
+    { kind: 'bean',  hp: 25, pts: 50,  r: 14 },
   ],
   maxCols: 10, gapX: 54, gapY: 42, top: 96, sway: 40, // the formation
   enterSpeed: 430,       // flying in to their places
@@ -152,7 +154,7 @@ const SWARM = {
   blobSpeed: 250, blobsPerDive: 1, // gas blobs dropped while diving (+1 every 3 waves)
   dropChance: 0.18,      // chance a foe shot mid-dive drops a power-up
   powerups: [            // what drops: weight, and how long it lasts (seconds)
-    { kind: 'triple', icon: '🥫', weight: 5, time: 8, text: 'Triple toot!' },
+    { kind: 'gas',    icon: '🥫', weight: 5, text: 'Full of beans! Full gas' },
     { kind: 'shield', icon: '🥦', weight: 4, text: 'Shield!' },
     { kind: 'life',   icon: '❤', weight: 1, text: 'Extra life!' },
   ],
