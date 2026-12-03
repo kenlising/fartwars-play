@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Drawing kit: the basic shapes and text helpers every other drawing file builds on.
 // Everything draws on the shared canvas context `ctx` (core/canvas.js).
 

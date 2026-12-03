@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // How players move, the same in Classic and multiplayer: walking, staying inside the
 // arena, turning to face the way they walk, and the skill moves (dash and leap).
 // `body` is anything with x and y. Arenas are ww x wh.

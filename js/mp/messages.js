@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer: handling messages.
 //   - host side: what players send the host (joining, controls, renames)
 //   - every player: what the host sends (snapshots and events)

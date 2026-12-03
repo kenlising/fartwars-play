@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Drawing the players: an animal face (see ANIMALS in config.js) holding a fart gun.
 // The face stays upright and its eyes look where the player aims; the gun points at the aim.
 //

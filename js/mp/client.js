@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer battle royale: what each player runs.
 //
 // You move yourself locally (instant), send your controls to the host ~20 times a

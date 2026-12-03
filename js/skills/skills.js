@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Animal skills: the parts shared by Classic and multiplayer.
 // Each animal's skill and its numbers are in ANIMALS in config.js.
 //

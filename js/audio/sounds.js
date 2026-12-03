@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Sound effects, played with the Web Audio API: the recordings listed in SOUND_FILES
 // (config.js), plus farts built by fart-synth.js for everything else.
 // Browsers only allow audio after the player clicks or presses a key, so the

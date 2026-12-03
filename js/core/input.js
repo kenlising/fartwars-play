@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Keyboard, mouse and taps. The game reads `keys` and `mouse` every frame; taps on buttons
 // go to the current screen. Touch screens' thumbsticks and aim assist are in sticks.js.
 const keys = {};

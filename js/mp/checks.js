@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer: checking data that arrives from the host.
 // A host could be modified to send anything, so every value is checked for type
 // and range, lists are capped, and unknown fields are dropped.

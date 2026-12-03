@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The main menu, and the "your animal | your name" buttons it shares with the multiplayer menu.
 
 function menuLayout() {
@@ -28,6 +29,8 @@ function drawMenu() {
   drawButton(L.multi, insideClaude ? 'Multiplayer ↗' : pendingCode ? `Join room ${pendingCode}` : 'Multiplayer', '#9be06a',
     { sub: `${MULTIPLAYER.matchSeconds / 60}-min battle royale · up to ${MULTIPLAYER.maxPlayers} players` });
   drawYouButtons(L);
+  textStyle(12, '#777', { align: 'center', base: 'bottom' });
+  ctx.fillText(AUTHOR, W / 2, H - 8); // the author credit (see LICENSE)
 
   drawLines([
     ...(touchMode ? ['Left thumb: move · Right thumb: aim & fart', 'Tap a gun to switch · Tap 🔊 to mute']

@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Gassy food lying around the arena; eating it refills the gas tank.
 // Each item is a copy of an entry in FOODS (config.js) plus where it is: { ...food, x, y, bob }.
 // Classic spawns and eats it in classic/items.js; in multiplayer the host does.

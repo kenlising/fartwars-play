@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer: the multiplayer menu (Quick play / Create room / Join room), the room
 // lobby panel, and what taps and clicks do on those screens.
 

@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The arena and everything in it, as both Classic and multiplayer draw it.
 // Classic fills the world lists itself; multiplayer fills them from the host's messages.
 

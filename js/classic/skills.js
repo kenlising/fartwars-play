@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Classic: what each animal skill does. (Shared parts: skills/skills.js, shared/motion.js.)
 // You carry player.skillCd (seconds until ready) and player.fx (the skill's timers).
 

@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Small helpers used all over the game: numbers, angles, tap areas, random picks, saved settings.
 
 const TAU = Math.PI * 2;

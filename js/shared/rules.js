@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Game rules used by both Classic and the multiplayer host, so the two modes play the same.
 // (The numbers themselves are in config.js.)
 

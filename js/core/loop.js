@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Main loop: update then draw, once per animation frame.
 let last = performance.now();
 
@@ -10,3 +11,5 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+console.info('Fart Wars ' + AUTHOR + '. Copying or reusing this code without permission is not allowed (see LICENSE).');

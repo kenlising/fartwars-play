@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The Bunny's carrots, arcing through the air. In Classic a carrot bursts when it lands
 // (onLand); in multiplayer they're only for show and the host decides what happens.
 let carrots = [];

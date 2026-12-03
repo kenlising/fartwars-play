@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer networking: connects players' browsers directly (WebRTC), using the
 // free PeerJS matchmaking service, so there's no game server to pay for.
 //

@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // "Choose your animal" screen. Opened from the main menu, the multiplayer menu and
 // a room's lobby. Tapping an animal picks it (and saves it); Done goes back.
 let lookReturn = 'menu';   // the state to go back to

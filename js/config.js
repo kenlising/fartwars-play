@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Game balance lives here. Tweak these numbers to change how the game feels.
 
 // Weapons, in slot order (keys 1-4). Every gun runs on the same gas tank.
@@ -133,6 +134,9 @@ const WAVES = {
 };
 
 // Multiplayer battle royale.
+// Who made the game (shown on the main menu; see LICENSE).
+const AUTHOR = '© 2026 kenlising · All rights reserved';
+
 const MULTIPLAYER = {
   siteUrl: 'https://kenlising.github.io/fartwars-play/', // the free public site (multiplayer can't run inside Claude)
   matchSeconds: 180,      // 3-minute matches

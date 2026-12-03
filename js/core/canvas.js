@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Canvas setup: the drawing surface fills the whole window.
 //
 // The game works in "game units" (W x H). On big screens 1 game unit = 1 CSS pixel.

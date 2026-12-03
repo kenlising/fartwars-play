@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Classic's HUD: the shared HUD (shared/hud.js) plus the wave and score, the pause
 // button, arrows to enemies off screen, and the game-over and paused screens.
 

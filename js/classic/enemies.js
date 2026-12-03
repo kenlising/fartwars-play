@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Classic: enemies. Spawning, chasing you, getting hit and gassed, knocked out.
 let enemies = [];
 

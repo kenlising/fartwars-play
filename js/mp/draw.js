@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer: drawing the arena, players, HUD, results and status screens.
 // (The lobby panel and the multiplayer menu are in screens.js.)
 

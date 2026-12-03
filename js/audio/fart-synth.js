@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The fart generator: builds fart sounds from scratch as raw audio samples.
 // Used by sounds.js for every sound that has no recording.
 //

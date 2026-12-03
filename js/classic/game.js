@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The game's screens, and Classic's flow: starting, waves, pausing, game over, best score.
 // state: 'menu', 'look' (choosing an animal), 'play' / 'dead' (Classic), 'mpmenu' / 'mp' (multiplayer, js/mp/).
 let state = 'menu';

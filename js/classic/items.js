@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Classic: food appearing around you, enemies dropping hearts and guns, and picking them up.
 // (The lists and their drawing are shared: world/food.js, world/pickups.js.)
 let foodTimer = 0;

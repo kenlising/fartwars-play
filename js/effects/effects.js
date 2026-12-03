@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Visual effects: particle bursts, explosion rings, floating text and screen shake,
 // plus the common moments built from them (explosions, eating, new guns, out of gas)
 // so Classic and multiplayer show them the same way.

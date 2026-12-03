@@ -107,3 +107,8 @@ and take about two minutes. Publishing always commits with your private GitHub
   players who flood the host are disconnected.
 - The page's security policy only allows the game's own files and the PeerJS
   matchmaking service.
+
+## Copyright
+
+© 2026 kenlising. All rights reserved. The code, artwork and design may not be copied,
+changed or shared without permission: see [LICENSE](LICENSE). PeerJS (`js/vendor/`) keeps its own MIT licence.

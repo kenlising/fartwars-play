@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Game feel ("juice"): little touches that make hits and knockouts feel good.
 //   - damage numbers that pop up where a hit lands
 //   - knocked-out enemies and players deflate like balloons and zip away

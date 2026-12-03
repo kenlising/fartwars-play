@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Fart shots in flight: moving them, their gassy trails, and drawing them.
 // Classic decides what they hit (classic/weapons.js); in multiplayer the host does.
 let bullets = [];

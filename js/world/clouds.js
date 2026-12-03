@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Fart clouds: lingering gas that hurts whoever stands in it (Classic: classic/enemies.js;
 // multiplayer: the host). This file shapes, spawns, drifts and draws them.
 let clouds = [];

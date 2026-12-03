@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // How animal skills look: the burst when one goes off, and how a player with a skill
 // going is drawn (halo, Zzz, glow, see-through, lifted, tumbling). Classic and multiplayer.
 

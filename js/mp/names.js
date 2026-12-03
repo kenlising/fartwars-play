@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer: player names, invite links and the "play on the public site" box.
 //
 // SECURITY: names come from other players, so cleanPlayerName() keeps only letters,

@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // What the guns look like. Each is drawn pointing right (+x) with the hand at (0, 0),
 // and its nozzle in the gun's colour (GUNS in config.js). Used for the gun each animal
 // holds (animals.js), gun pickups on the ground (pickups.js) and the weapon buttons (ui.js).

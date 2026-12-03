@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Touch screens: two thumbsticks that always sit in the same place, plus aim assist.
 //   bottom-left  = move
 //   bottom-right = fire. Hold it and you fart at the nearest target (and keep on that

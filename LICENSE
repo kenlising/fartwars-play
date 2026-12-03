@@ -1,0 +1,22 @@
+Fart Wars
+Copyright (c) 2026 kenlising. All rights reserved.
+
+This game, including its source code, artwork, game design and text, is the
+work of kenlising and is protected by copyright law.
+
+You may play the game at its official site:
+  https://kenlising.github.io/fartwars-play/
+
+Without written permission from kenlising, you may NOT:
+  - copy, download or reuse any of its code, artwork or design, in whole or in part
+  - change it, or make a game based on it
+  - publish, host, mirror, sell or share it anywhere else
+
+Being able to see the code (in a browser or on GitHub) does not give anyone
+permission to use it. No licence is granted except the right to play it at the
+official site.
+
+To ask for permission, open an issue at https://github.com/kenlising/fartwars-play
+
+Third-party parts keep their own licences:
+  - js/vendor/peerjs.min.js: PeerJS, MIT licence (see js/vendor/README.md)

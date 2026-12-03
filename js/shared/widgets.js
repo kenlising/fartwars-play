@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Screen widgets shared by every menu and HUD: backgrounds, buttons, labels, titles,
 // blocks of text and toasts. Sizes are in game units (core/canvas.js); r is { x, y, w, h }.
 

@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Classic: firing your guns, and Fartzooka rockets exploding.
 // Shots in flight are in world/bullets.js; what they hit is in classic/enemies.js.
 

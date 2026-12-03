@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Pickups on the ground: hearts (health) and new guns.
 //   { x, y, type: 'hp' | 'gun', gun (index into GUNS), t (seconds before it vanishes) }
 // Classic drops and collects them in classic/items.js; in multiplayer the host does.

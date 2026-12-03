@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The Fart Storm: a wall of gas that closes in during a multiplayer match.
 //
 // For the first STORM.startAfter seconds the whole arena is safe. Then the safe circle

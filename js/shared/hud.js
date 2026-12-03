@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The HUD both Classic and multiplayer show: sound label, health bar, a status line,
 // gun slots, gas gauge, animal skill button and the thumbsticks. Each mode adds its own
 // extras on top (classic/hud.js, mp/draw.js).

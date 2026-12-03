@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer match simulation, run by whichever player is hosting the arena.
 //
 // The host is the referee: it decides every hit, kill and point, so all players

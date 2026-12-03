@@ -1,3 +1,4 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // Multiplayer: animal skills, as decided by the host (the match referee).
 // Shared rules (timers, healing, fetching, damage changes) are in skills/skills.js, the moves
 // in shared/motion.js, and the numbers in config.js.
