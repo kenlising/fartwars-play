@@ -145,6 +145,7 @@ function draw3d(src) {
   box(0, 0, W, 110, g);
   draw3dLabels(src);
   if (src.first) drawFpOverlay(src.me, src.blips, player.hurt);
+  drawAimHelp(src, dt);
 }
 
 // Where an arena spot is on screen, for things near you in first person (you are the camera,
@@ -206,3 +207,52 @@ function draw3dLabels(src) {
 
 // Where an arena spot is on screen through the 3D camera, as the HUD's markers want it.
 const screen3d = (x, y) => view3d.toScreen(x, y, view3d.aimHeight);
+
+// ---------- aiming help in 3D ----------
+// Aiming at a moving animal in a tilted 3D view is harder than from straight above, so:
+//   over the shoulder, a target near the mouse pulls your aim onto it (and ahead of it if it's
+//   moving); first person does the same near the crosshair (fp.js). A ring shows who you're
+//   locked onto, and a marker flashes when your shot lands.
+const AIM_MAGNET = 60; // arena units from the spot under the mouse
+let aimLock = null;    // the target your aim is pulled onto (over the shoulder, with a mouse)
+let hitMarkT = 0;      // seconds left of the "you hit!" marker
+
+// at: the arena spot under the mouse. Returns where to aim instead.
+function aimAssist3d(me, at, targets, speed) {
+  aimLock = null;
+  if (!view3dMode || touchMode) return at; // (phones have the fire stick's own aim assist)
+  trackTargets(targets);
+  let best = null, bestD = AIM_MAGNET;
+  for (const t of targets) {
+    const d = Math.hypot(t.x - at.x, t.y - at.y) - (t.r || PLAYER.radius);
+    if (d < bestD) { best = t; bestD = d; }
+  }
+  if (!best) return at;
+  aimLock = best;
+  return leadPoint(me.x, me.y, best, speed);
+}
+
+// One of your shots hit (mp/messages.js, classic/enemies.js).
+function markHit() { hitMarkT = 0.2; }
+
+function drawAimHelp(src, dt) {
+  hitMarkT -= dt;
+  const t = performance.now() / 300;
+  const target = src.first ? fp.target : aimLock;
+  if (target) { // a spinning red ring on whoever you're locked onto
+    const at = view3d.toScreen(target.x, target.y, view3d.aimHeight);
+    if (!at.behind) {
+      ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(at.x, at.y, Math.max(14, (target.r || PLAYER.radius) * MODEL_SCALE * 1.6 * at.s), t, t + Math.PI * 1.5); ctx.stroke();
+    }
+  }
+  if (hitMarkT > 0 && (src.first || !touchMode)) { // hit! a white X where you aimed
+    const x = src.first ? W / 2 : mouse.x, y = src.first ? H / 2 : mouse.y, a = 6, b = 13;
+    ctx.globalAlpha = Math.min(1, hitMarkT * 8);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(x + sx * a, y + sy * a); ctx.lineTo(x + sx * b, y + sy * b); }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}

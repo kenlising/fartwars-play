@@ -71,7 +71,7 @@ function fpUpdate(dt, me, targets, gunSpeed) {
 
   // aiming: straight ahead, nudged onto a target right by the crosshair (and ahead of it if it's moving)
   trackTargets(targets);
-  const cone = touchMode ? 0.16 : 0.06;
+  const cone = touchMode ? 0.22 : 0.12; // (about 13 degrees either side on phones, 7 with a mouse)
   let best = null, bestD = 950;
   for (const t of targets) {
     const d = Math.hypot(t.x - me.x, t.y - me.y);

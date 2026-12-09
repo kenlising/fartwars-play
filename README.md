@@ -13,6 +13,9 @@ https://kenlising.github.io/fartwars-play/
   - **Classic waves** and **Online battle**: the same Classic and multiplayer games, in 3D.
   - First person: click, then move the mouse to look; WASD walks the way you look; Esc frees
     the mouse. On phones the right thumb turns and fires. A radar shows who's around you.
+- **Health**: 150, and it slowly comes back after 4 seconds out of a fight. No gun knocks out a
+  healthy player in one shot. Bots (Easy, Normal, Hard) rest between bursts, don't all gang up on
+  you, and can be dodged by moving. The numbers are in `js/config.js` (`PLAYER`, `GUNS`, `BRAWL`).
 - **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
 - **Multiplayer**: a 3-minute battle royale for up to 10 players. A kill is worth 1 point,
   and helping with a kill (an assist) is worth 0.5. After 40 seconds the **Fart Storm** closes in:

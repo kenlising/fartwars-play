@@ -142,6 +142,7 @@ function createHost(out, opts = {}) {
     amount = skills.adjustDamage(v, amount); // Frog in the air, Bear napping, Cat's Nine Lives
     if (amount <= 0) return;
     v.hp -= amount;
+    v.calm = 0; // (no healing for a while: see regen)
     if (S.players.has(attackerId)) v.damagers.add(attackerId);
     if (v.hp <= 0) kill(v, attackerId);
   }
@@ -201,7 +202,7 @@ function createHost(out, opts = {}) {
       for (const v of S.players.values()) {
         if (b.life <= 0) break;
         if (!v.alive || v.id === b.owner) continue;
-        if (Math.hypot(v.x - b.x, v.y - b.y) < PLAYER.radius + 4) {
+        if (Math.hypot(v.x - b.x, v.y - b.y) < PLAYER.radius + PLAYER.hitPad) {
           if (isRocket) { explode(b); b.done = true; b.life = 0; break; }
           damage(v, GUNS[b.gun].dmg, b.owner);
           emit({ k: 'hit', b: b.id, v: v.id, x: r1(b.x), y: r1(b.y) });
@@ -322,6 +323,9 @@ function createHost(out, opts = {}) {
     for (const p of S.players.values()) {
       p.cd -= dt;
       p.protect -= dt;
+      // out of the fight for a few seconds: health slowly comes back
+      p.calm = (p.calm || 0) + dt;
+      if (p.alive && p.calm > PLAYER.regenDelay) p.hp = Math.min(PLAYER.maxHp, p.hp + PLAYER.regenRate * dt);
       if (!p.alive) {
         p.respawnT -= dt;
         if (p.respawnT <= 0) respawn(p);

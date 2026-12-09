@@ -14,13 +14,13 @@
 //     blastRadius: explosion size (px)   blastDmg: damage at the centre of the blast
 const GUNS = [
   { name: 'Fart Pistol',  tag: 'P',  sound: 'pistol',  delay: 0.28, dmg: 25, speed: 900,  spread: 0.03, pellets: 1, cost: 2,   color: '#d4dc5a' },
-  { name: 'Fart SMG',     tag: 'S',  sound: 'smg',     delay: 0.07, dmg: 12, speed: 1000, spread: 0.10, pellets: 1, cost: 0.8, color: '#9be06a' },
-  { name: 'Fart Shotgun', tag: 'SG', sound: 'shotgun', delay: 0.75, dmg: 14, speed: 800,  spread: 0.35, pellets: 8, cost: 7,   color: '#c9b04a',
+  { name: 'Fart SMG',     tag: 'S',  sound: 'smg',     delay: 0.07, dmg: 9,  speed: 1000, spread: 0.10, pellets: 1, cost: 0.8, color: '#9be06a' },
+  { name: 'Fart Shotgun', tag: 'SG', sound: 'shotgun', delay: 0.75, dmg: 12, speed: 800,  spread: 0.35, pellets: 8, cost: 7,   color: '#c9b04a',
     life: 0.35,
     cloud: { count: 8, reach: 170, radius: 34, duration: 3, dps: 18 } },
   { name: 'Fartzooka',    tag: 'Z',  sound: 'zooka',   delay: 1.2,  dmg: 0,  speed: 650,  spread: 0,    pellets: 1, cost: 22,  color: '#9a7440',
     life: 1.1,
-    rocket: { blastRadius: 120, blastDmg: 140 },
+    rocket: { blastRadius: 120, blastDmg: 110 },
     cloud: { count: 14, reach: 150, radius: 55, duration: 6, dps: 25 } },
 ];
 
@@ -120,7 +120,12 @@ const ENEMY_TYPES = [
   { kind: 'grunt',  minWave: 1, chance: 1,    r: 16, hp: 50,  speed: 75,  dmg: 12, color: '#e74c3c', pts: 10 },
 ];
 
-const PLAYER = { radius: 16, maxHp: 100, speed: 260, maxGas: 100 };
+// Balance (checked so no gun knocks out a healthy player in one shot, and a fight lasts long
+// enough to react): with 150 health the Pistol takes 6 hits, the SMG about a second of
+// steady fire, the Shotgun two point-blank blasts, the Fartzooka a direct hit and then some.
+//   regenDelay/regenRate: out of a fight this many seconds, you heal this much a second
+//   hitPad: how close a shot has to pass a player's edge to hit (a little generous, so good aim pays)
+const PLAYER = { radius: 16, maxHp: 150, speed: 260, maxGas: 100, regenDelay: 4, regenRate: 12, hitPad: 7 };
 
 // Classic: the arena is bigger than the screen and the camera follows you around it.
 const CLASSIC_WORLD = { w: 1600, h: 1100 };
@@ -178,7 +183,7 @@ const MULTIPLAYER = {
   quickStartSeconds: 20,  // quick play: lobby countdown once enough players are in
   arenas: 5,              // quick play: how many public arenas to look through
   respawnSeconds: 3,
-  spawnProtection: 2,     // seconds you can't be hurt after respawning
+  spawnProtection: 3,     // seconds you can't be hurt after respawning (time to get your bearings)
   maxFood: 10, foodEvery: 2.5,
   maxGunDrops: 4, gunEvery: 6,
   endScreenSeconds: 15,   // results screen before going back to the lobby
@@ -194,10 +199,13 @@ const BRAWL = {
   //   speed: share of your walking speed   aimError: how far off their aim wanders (radians)
   //   reaction: seconds before shooting at someone just spotted   sight: how far they see
   //   skill: chance each moment that a bot uses its skill when it would help
+  //   rest: seconds a bot stops shooting after each second of shooting (time for you to hit back)
+  //   onYou: most bots that go after you at once (the rest pick someone else), so you never get mobbed
+  //   lead: how well they aim ahead of a moving target (1 = perfectly; lower = dodging works)
   levels: {
-    easy:   { name: 'Easy',   speed: 0.75, aimError: 0.32, reaction: 0.8,  sight: 550, skill: 0.02 },
-    normal: { name: 'Normal', speed: 0.9,  aimError: 0.14, reaction: 0.35, sight: 700, skill: 0.05 },
-    hard:   { name: 'Hard',   speed: 1.0,  aimError: 0.05, reaction: 0.15, sight: 950, skill: 0.12 },
+    easy:   { name: 'Easy',   speed: 0.7,  aimError: 0.4,  reaction: 1.0,  sight: 500, skill: 0.02, rest: 1.2, onYou: 1, lead: 0.3 },
+    normal: { name: 'Normal', speed: 0.85, aimError: 0.26, reaction: 0.6,  sight: 650, skill: 0.04, rest: 0.9, onYou: 2, lead: 0.55 },
+    hard:   { name: 'Hard',   speed: 0.95, aimError: 0.09, reaction: 0.25, sight: 900, skill: 0.1,  rest: 0.2, onYou: 3, lead: 0.85 },
   },
 };
 
@@ -212,9 +220,9 @@ const STORM = {
 
 // What enemies drop when they die.
 const DROPS = {
-  healthChance: 0.08,   // chance an enemy drops a health pack
+  healthChance: 0.12,   // chance an enemy drops a health pack
   gunChance: 0.06,      // chance an enemy drops a gun you don't have yet
-  healAmount: 30,
+  healAmount: 45,
   healthLifetime: 10,   // seconds before a drop disappears
   gunLifetime: 12,
 };

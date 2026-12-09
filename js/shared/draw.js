@@ -49,7 +49,7 @@ function drawBar(x, y, w, h, frac, color, pad = 0) {
   box(x - pad, y - pad, w + pad * 2, h + pad * 2, '#000a');
   box(x, y, w * clamp(frac, 0, 1), h, color);
 }
-const hpColor = hp => (hp > 30 ? '#2ecc71' : '#e74c3c'); // green, red when low
+const hpColor = hp => (hp > PLAYER.maxHp * 0.3 ? '#2ecc71' : '#e74c3c'); // green, red when low (under 30%)
 
 // ---------- text ----------
 

@@ -24,6 +24,10 @@ function updatePlayer(dt) {
   if (fpOn()) { fpAim = fpUpdate(dt, player, enemies, GUNS[player.gun].speed); player.facing = fp.yaw; } // first person (view3d/fp.js)
   gunKeys();
 
+  // out of the fight for a few seconds: health slowly comes back
+  player.calm = (player.calm || 0) + dt;
+  if (player.calm > PLAYER.regenDelay) player.hp = Math.min(PLAYER.maxHp, player.hp + PLAYER.regenRate * dt);
+
   player.cd -= dt;
   player.hurt -= dt;
   player.noGasCd -= dt;
@@ -36,6 +40,7 @@ function damagePlayer(amount) {
   if (amount <= 0) return;
   player.hp -= amount;
   player.hurt = 0.2;
+  player.calm = 0; // (no healing for a while: see updatePlayer)
   addDamageNumber(player.x, player.y - player.r - 6, amount, '#ff5252');
   addShake(12);
   buzz(40);
@@ -49,7 +54,7 @@ function damagePlayer(amount) {
 // In 3D: through the 3D camera; in first person, wherever you look (view3d/).
 let fpAim = null; // first person: this frame's aim, from fpUpdate
 const mouseWorld = () => (view3dMode === 'first' && fpAim ? { x: fpAim.x, y: fpAim.y }
-  : view3dMode && view3d.ready ? view3d.pick(mouse.x, mouse.y)
+  : view3dMode && view3d.ready ? aimAssist3d(player, view3d.pick(mouse.x, mouse.y), enemies, GUNS[player.gun].speed)
   : { x: mouse.x / viewZoom() + cam.x, y: mouse.y / viewZoom() + cam.y });
 
 function aimAngle() {

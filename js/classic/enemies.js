@@ -44,11 +44,12 @@ function updateEnemies(dt) {
     if (d < e.r + player.r && e.hitCd <= 0) { damagePlayer(e.dmg); e.hitCd = 0.6; }
 
     for (const b of bullets) {
-      if (b.life <= 0 || b.hit.has(e) || Math.hypot(b.x - e.x, b.y - e.y) >= e.r + 3) continue;
+      if (b.life <= 0 || b.hit.has(e) || Math.hypot(b.x - e.x, b.y - e.y) >= e.r + PLAYER.hitPad) continue;
       b.life = 0;
       if (b.rocket) continue; // rockets explode instead (classic/weapons.js)
       b.hit.add(e);
       hurtEnemy(e, b.dmg);
+      markHit(); // (the 3D views' hit marker, view3d/play3d.js)
       e.x -= dx / d * 6; e.y -= dy / d * 6; // knockback
       burst(b.x, b.y, e.color, 4, 150);
       sfx.hit();

@@ -189,7 +189,9 @@ function mpUpdate(dt) {
     firing = false;
   } else {
     // the arena spot under the mouse (in 3D Brawl, found through the 3D camera)
-    const at = mp.view3d ? mp.view3d.pick(mouse.x, mouse.y) : { x: mouse.x / viewZoom() + mp.camX, y: mouse.y / viewZoom() + mp.camY };
+    // (in 3D, a player near the mouse pulls the aim onto them: aimAssist3d, view3d/play3d.js)
+    const at = mp.view3d ? aimAssist3d(me, mp.view3d.pick(mouse.x, mouse.y), seen, GUNS[player.gun].speed)
+      : { x: mouse.x / viewZoom() + mp.camX, y: mouse.y / viewZoom() + mp.camY };
     tx = at.x; ty = at.y;
     aim = Math.atan2(ty - me.y, tx - me.x);
     firing = mouse.down || keys[' '];

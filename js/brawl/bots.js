@@ -44,11 +44,15 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
 
   // The player to fight: the nearest one it can see (not sneaking, not just respawned),
   // sticking with its current target unless someone is a lot closer.
+  // At most level.onYou bots go after you at once: the rest look elsewhere unless you're
+  // much closer than anyone else (being mobbed by everyone is no fun).
   function pickTarget(b) {
     let best = null, bestD = level.sight;
+    const onYou = bots.filter(q => q !== b && q.target === 'host').length;
     for (const o of S.players.values()) {
       if (o.id === b.id || !o.alive || o.protect > 0 || o.fx.sneak > 0) continue;
-      const d = dist(b, o) * (o.id === b.target ? 0.75 : 1);
+      const crowded = o.id === 'host' && b.target !== 'host' && onYou >= level.onYou;
+      const d = dist(b, o) * (o.id === b.target ? 0.75 : 1) * (crowded ? 2.5 : 1);
       if (d < bestD) { best = o; bestD = d; }
     }
     if (!best || best.id !== b.target) b.seeT = 0; // a new target: it takes a moment to react
@@ -150,12 +154,14 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
       if ((b.gunT -= dt) <= 0) { b.gunT = 0.6; gun = chooseGun(p, d); }
       // lead the shot: aim where they'll be when the fart gets there
       const v = seen.get(foe.id) || { vx: 0, vy: 0 }, time = d / GUNS[gun].speed;
-      tx = foe.x + v.vx * time; ty = foe.y + v.vy * time;
+      tx = foe.x + v.vx * time * level.lead; ty = foe.y + v.vy * time * level.lead; // (not perfectly: dodging works)
       if ((b.errT -= dt) <= 0) { b.err = (Math.random() * 2 - 1) * level.aimError; b.errT = 0.3 + Math.random() * 0.5; }
       b.aim = turnToward(b.aim, Math.atan2(ty - b.y, tx - b.x) + b.err, dt, 9);
       const lined = Math.abs(angleGap(b.aim, Math.atan2(ty - b.y, tx - b.x))) < 0.35;
-      b.burstT = (b.burstT + dt) % 1.5; // the SMG fires in bursts (1 s on, 0.5 s off) to save gas
-      fire = b.seeT > level.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && (gun !== 1 || b.burstT < 1);
+      // shooting in bursts: a second on, then a rest (longer on easier levels; the SMG always rests
+      // at least half a second, to save gas)
+      b.burstT = (b.burstT + dt) % (1 + Math.max(level.rest, gun === 1 ? 0.5 : 0));
+      fire = b.seeT > level.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && b.burstT < 1;
       useSkill(b, p, sk, foe, d);
     } else if (len > 0.1) b.aim = turnToward(b.aim, Math.atan2(gy, gx), dt, 6);
 

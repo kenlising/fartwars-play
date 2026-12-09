@@ -124,7 +124,7 @@ function onEvent(e) {
       bullets = bullets.filter(b => b.id !== e.b);
       const x = WX(e.x), y = WY(e.y);
       // damage numbers for your own hits (white) and hits on you (red)
-      if (shot && shot.mine) addDamageNumber(x, y - 20, shot.dmg);
+      if (shot && shot.mine) { addDamageNumber(x, y - 20, shot.dmg); markHit(); } // (markHit: view3d/play3d.js)
       else if (shot && e.v === mp.myId) addDamageNumber(mp.me.x, mp.me.y - 26, shot.dmg, '#ff5252');
       burst(x, y, '#fff', 4, 150);
       if (e.v === mp.myId || onScreen(x, y)) sfx.hit();
