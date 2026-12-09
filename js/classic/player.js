@@ -21,13 +21,14 @@ function updatePlayer(dt) {
   if (!updateSkillClassic(dt)) walk(player, dt, CLASSIC_WORLD.w, CLASSIC_WORLD.h);
   updateFacing(player, px, py, dt);
   updateTouchAim();
+  if (fpOn()) { fpAim = fpUpdate(dt, player, enemies, GUNS[player.gun].speed); player.facing = fp.yaw; } // first person (view3d/fp.js)
   gunKeys();
 
   player.cd -= dt;
   player.hurt -= dt;
   player.noGasCd -= dt;
 
-  if (mouse.down || keys[' '] || touch.firing) shoot();
+  if (fpOn() ? fpFiring() : mouse.down || keys[' '] || touch.firing) shoot();
 }
 
 function damagePlayer(amount) {
@@ -45,7 +46,11 @@ function damagePlayer(amount) {
 // ---------- aiming ----------
 
 // Where the mouse (or the fire stick's aim) points, in arena units (the mouse itself is in screen units).
-const mouseWorld = () => ({ x: mouse.x / viewZoom() + cam.x, y: mouse.y / viewZoom() + cam.y });
+// In 3D: through the 3D camera; in first person, wherever you look (view3d/).
+let fpAim = null; // first person: this frame's aim, from fpUpdate
+const mouseWorld = () => (view3dMode === 'first' && fpAim ? { x: fpAim.x, y: fpAim.y }
+  : view3dMode && view3d.ready ? view3d.pick(mouse.x, mouse.y)
+  : { x: mouse.x / viewZoom() + cam.x, y: mouse.y / viewZoom() + cam.y });
 
 function aimAngle() {
   const m = mouseWorld();
@@ -54,9 +59,13 @@ function aimAngle() {
 
 // The fire stick on touch screens: aims (and fires) at the enemies.
 function updateTouchAim() {
+  if (fpOn()) { touch.firing = false; return; } // (first person: the stick turns you instead, view3d/fp.js)
   const a = touchAim(player.x, player.y, enemies, GUNS[player.gun].speed);
   touch.firing = !!a;
-  if (a) { mouse.x = (a.x - cam.x) * viewZoom(); mouse.y = (a.y - cam.y) * viewZoom(); } // the mouse is in screen units
+  if (!a) return;
+  // the mouse is in screen units
+  const s = view3dMode && view3d.ready ? screen3d(a.x, a.y) : { x: (a.x - cam.x) * viewZoom(), y: (a.y - cam.y) * viewZoom() };
+  mouse.x = s.x; mouse.y = s.y;
 }
 
 // Your animal holding the current gun, in a white outline so you can always spot yourself.

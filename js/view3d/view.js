@@ -9,18 +9,26 @@
 // HUD and buttons (and keeps getting every tap and click).
 //
 // view3d.init()            loads Three.js and builds the scene (rejects if there's no 3D graphics)
-// view3d.render(dt)        copies the multiplayer state (mp, bullets, clouds...) and draws
+// view3d.render(dt, src)   copies one frame of the game into the scene and draws it. src (play3d.js):
+//   { world: {w, h}, me: {x, y}, actors: players (see syncPlayers), enemies: Classic's,
+//     storm: [x, y, r] or null, first: true for the first-person camera, yaw: where you look }
+//   (shots, gas, food, pickups, carrots and sparks come from the shared world lists)
 // view3d.show(on)          shows or hides the 3D canvas
 // view3d.toScreen(x, y, h) where an arena spot (h above the ground) is on screen, in game units
 // view3d.pick(sx, sy)      the arena spot under a screen point (the mouse), at gun height
 const view3d = (() => {
   const AIM_HEIGHT = 20; // shots fly at gun height (the models are drawn 1.35 times life size)
-  let renderer = null, scene, camera, arena, canvas3d, ray, aimPlane;
+  const EYE_HEIGHT = 36; // first person: your eyes (about where your animal's eyes are)
+  let renderer = null, scene, camera, arena = null, canvas3d, ray, aimPlane;
   let bulletInst, cloudInst, sparkInst, tmp, tmpColor;
-  const models = new Map(); // player id -> animal model
+  let held = null; // first person: the gun in your paws, at the bottom right of the view
+  const arenas = new Map();  // 'w x h' -> arena (Classic's arena is smaller than multiplayer's)
+  const models = new Map();  // player id -> animal model
+  const foes = new Map();    // Classic enemy -> gas monster model
   const pools = { rockets: [], rings: [], foods: [], guns: [], carrots: [] };
   const camAt = { x: 0, y: 0, ready: false };
-  let shown = false;
+  const last = { x: 0, y: 0 }; // where you were last frame (for aiming at the sky)
+  let shown = false, firstPerson = false;
 
   // Instanced shapes: up to `max` copies, each with its own spot, size and colour.
   function instances(geometry, material, max) {
@@ -54,7 +62,12 @@ const view3d = (() => {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); // (sharper costs phones too much)
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(50, 1, 10, 6000);
-    arena = buildArena(scene, MULTIPLAYER.world.w, MULTIPLAYER.world.h);
+    camera.rotation.order = 'YXZ'; // (first person: turn left-right, then tilt)
+    scene.add(camera);             // (so the gun you hold in first person, a child of it, gets drawn)
+    held = new THREE.Group();
+    held.position.set(7, -7.5, -26);
+    held.scale.setScalar(0.45);
+    camera.add(held);
     ray = new THREE.Raycaster();
     aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -AIM_HEIGHT);
     tmp = new THREE.Object3D(); tmpColor = new THREE.Color();
@@ -71,9 +84,16 @@ const view3d = (() => {
     if (!renderer) return;
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
-    // keep about the same width of arena in view on any screen (wider view on upright phones)
-    const vfov = 2 * Math.atan(Math.tan((62 / 2) * Math.PI / 180) / camera.aspect) * 180 / Math.PI;
-    camera.fov = clamp(vfov, 42, 78);
+    if (firstPerson) {
+      // first person: a wide view, so you can see around you (wider still on upright phones)
+      camera.fov = clamp(2 * Math.atan(Math.tan((95 / 2) * Math.PI / 180) / camera.aspect) * 180 / Math.PI, 60, 100);
+      camera.near = 2;
+    } else {
+      // over the shoulder: keep about the same width of arena in view on any screen
+      const vfov = 2 * Math.atan(Math.tan((62 / 2) * Math.PI / 180) / camera.aspect) * 180 / Math.PI;
+      camera.fov = clamp(vfov, 42, 78);
+      camera.near = 10;
+    }
     camera.updateProjectionMatrix();
   }
 
@@ -81,49 +101,99 @@ const view3d = (() => {
     if (!renderer || shown === on) return;
     shown = on;
     canvas3d.style.display = on ? 'block' : 'none';
-    if (!on) { for (const m of models.values()) scene.remove(m.root); models.clear(); camAt.ready = false; }
+    if (!on) {
+      for (const m of models.values()) scene.remove(m.root);
+      for (const m of foes.values()) scene.remove(m.root);
+      models.clear(); foes.clear(); camAt.ready = false;
+    }
   }
 
-  // ---------- the camera: behind and above you, gliding after you ----------
-  function moveCamera(dt) {
-    const me = mp.me;
+  // The arena for a world this size (built the first time it's needed).
+  function useArena(world) {
+    const key = world.w + 'x' + world.h;
+    if (!arenas.has(key)) arenas.set(key, buildArena(scene, world.w, world.h));
+    for (const [k, a] of arenas) a.root.visible = k === key;
+    arena = arenas.get(key);
+  }
+
+  // ---------- the camera ----------
+  function moveCamera(dt, src) {
+    const me = src.me;
+    const sx = (Math.random() - 0.5) * shake * 0.8, sy = (Math.random() - 0.5) * shake * 0.8; // screen shake
+    if (src.first) {
+      // first person: at your eyes, looking where you look (tilted down a little, to see the ground)
+      camera.position.set(me.x, (EYE_HEIGHT + (me.lift || 0)) * MODEL_SCALE * 0.8 + sy * 0.3, me.y);
+      camera.rotation.set(-0.12 + sy * 0.004, -src.yaw - Math.PI / 2 + sx * 0.003, 0);
+      camAt.ready = false;
+      return;
+    }
+    // over the shoulder: behind and above you, gliding after you
     const k = camAt.ready ? 1 - Math.exp(-dt * 7) : 1;
     camAt.x += (me.x - camAt.x) * k; camAt.y += (me.y - camAt.y) * k;
     camAt.ready = true;
     const far = camera.aspect < 1 ? 1.3 : 1; // upright phones: a bit further back
-    const sx = (Math.random() - 0.5) * shake * 0.8, sy = (Math.random() - 0.5) * shake * 0.8; // screen shake
     camera.position.set(camAt.x + sx, 430 * far + sy, camAt.y + 320 * far);
+    camera.rotation.set(0, 0, 0);
     camera.lookAt(camAt.x + sx, 0, camAt.y - 30);
   }
 
+  // First person: the gun in your paws, bobbing as you walk and kicking back when you fire.
+  function holdGun(src, dt) {
+    const me = src.actors.find(p => p.me);
+    held.visible = !!(src.first && me && me.al && !(me.fx & FX_BITS.hib));
+    if (!held.visible) return;
+    const g = GUNS[me.g] ? me.g : 0;
+    if (held.userData.gun !== g) {
+      if (held.userData.model) held.remove(held.userData.model);
+      held.userData.model = buildGun(g);
+      held.userData.model.rotation.y = Math.PI / 2; // (guns are built pointing along +x; the camera looks along -z)
+      held.add(held.userData.model);
+      held.userData.gun = g;
+    }
+    const m = models.get(me.id), t = performance.now() / 1000;
+    const walk = m ? Math.min(1, m.speed / PLAYER.speed) : 0, kick = fp.kick;
+    held.position.set(7 + Math.sin(t * 9) * 0.6 * walk, -7.5 + Math.abs(Math.cos(t * 9)) * 0.8 * walk, -26 + kick * 4);
+    held.rotation.set(kick * 0.25, 0, 0);
+  }
+
   // ---------- the players ----------
-  function syncPlayers(dt) {
-    const s = mp.snap, seen = new Set();
-    const list = [...mp.others.values()];
-    const meSnap = s.pl.find(isMe);
-    if (meSnap) list.push({ ...meSnap, x: mp.me.x, y: mp.me.y, a: mp.me.aim, al: mp.me.alive ? 1 : 0, an: myAnimal,
-                            g: player.gun, facing: mp.me.facing, fx: meSnap.fx | fxBits(mp.me.fx), gas: player.gas });
-    for (const p of list) {
+  // actors: [{ id, x, y, a (aim), an (animal), g (gun), facing, fx (FX_BITS), al (alive), pr (just
+  //   respawned), gas, color, me (you), myFx (your own skill timers: smoother), hurt }]
+  function syncPlayers(dt, actors, first) {
+    const seen = new Set();
+    for (const p of actors) {
       seen.add(p.id);
       let m = models.get(p.id);
       if (m && m.animal !== p.an) { scene.remove(m.root); m = null; } // changed animal in the lobby
       if (!m) { m = buildAnimal(p.an); m.px = p.x; m.py = p.y; m.speed = 0; m.lift = 0; scene.add(m.root); models.set(p.id, m); }
-      const me = isMe(p), bits = p.fx | 0;
+      const me = !!p.me, bits = p.fx | 0, own = me ? p.myFx : null;
       // how fast it's going (from how far it moved), smoothed so the legs don't twitch
       const moved = dt > 0 ? Math.hypot(p.x - m.px, p.y - m.py) / dt : 0;
       m.speed += (Math.min(moved, 900) - m.speed) * Math.min(1, dt * 10);
       m.px = p.x; m.py = p.y;
-      const lift = me && mp.me.fx.leap ? leapHeight(mp.me.fx.leap) * 70 : bits & FX_BITS.leap ? 40 : 0;
+      const lift = own && own.leap ? leapHeight(own.leap) * 70 : bits & FX_BITS.leap ? 40 : 0;
       m.lift += (lift - m.lift) * (me ? 1 : Math.min(1, dt * 12));
       const sneaking = !!(bits & FX_BITS.sneak);
       animateAnimal(m, {
         x: p.x, y: p.y, facing: p.facing ?? Math.PI / 2, aim: p.a || 0, gun: GUNS[p.g] ? p.g : 0,
-        speed: m.speed, lift: m.lift, spin: fxSpin(p.an, me ? mp.me.fx.dash : null, bits), bits,
-        ghost: me && sneaking, hidden: !p.al || (!me && sneaking), blink: !!p.pr,
-        gas: clamp((p.gas ?? PLAYER.maxGas) / PLAYER.maxGas, 0, 1), hurt: me && player.hurt > 0, color: shownColor(p),
+        speed: m.speed, lift: m.lift, spin: fxSpin(p.an, own ? own.dash : null, bits), bits,
+        ghost: me && sneaking, hidden: !p.al || (!me && sneaking) || (me && first), blink: !!p.pr,
+        gas: clamp((p.gas ?? PLAYER.maxGas) / PLAYER.maxGas, 0, 1), hurt: !!p.hurt, color: p.color,
       }, dt);
     }
     for (const [id, m] of models) if (!seen.has(id)) { scene.remove(m.root); models.delete(id); }
+  }
+
+  // Classic's enemies: angry balls of gas hopping towards you.
+  function syncEnemies(list) {
+    const seen = new Set();
+    for (const e of list) {
+      seen.add(e);
+      let m = foes.get(e);
+      if (!m) { m = buildFoe(e); scene.add(m.root); foes.set(e, m); }
+      animateFoe(m, e, last);
+    }
+    for (const [e, m] of foes) if (!seen.has(e)) { scene.remove(m.root); foes.delete(e); }
   }
 
   // ---------- shots, gas, sparks ----------
@@ -234,19 +304,18 @@ const view3d = (() => {
       return g;
     });
     pickups.forEach((p, i) => {
-      const g = drop(i);
-      g.visible = true;
+      const g = drop(i), heart = p.type === 'hp', kind = heart ? 'hp' : p.gun;
+      g.visible = !(p.t < 3 && (p.t * 6 | 0) % 2); // flashes when about to vanish (Classic)
       g.position.set(p.x, 0, p.y);
-      if (g.userData.gun !== p.gun) { // a different gun than this slot showed last time
+      if (g.userData.kind !== kind) { // a different thing than this slot showed last time
         if (g.userData.model) g.remove(g.userData.model);
-        g.userData.model = buildGun(p.gun);
+        g.userData.model = heart ? buildHeart() : buildGun(p.gun);
         g.userData.model.scale.setScalar(1.5);
         g.add(g.userData.model);
-        g.userData.gun = p.gun;
-        g.userData.glow.material = mat(GUNS[p.gun].color, { opacity: 0.7 });
+        g.userData.kind = kind;
+        g.userData.glow.material = mat(heart ? '#ff4d6d' : GUNS[p.gun].color, { opacity: 0.7 });
       }
-      g.userData.model.position.set(-18, 20 + Math.sin(t * 3 + p.x) * 4, 0);
-      g.userData.model.rotation.y = 0;
+      g.userData.model.position.set(heart ? 0 : -18, 20 + Math.sin(t * 3 + p.x) * 4, 0);
       g.rotation.y = t * 1.5; // turning slowly on the spot
     });
     hideFrom(pools.guns, pickups.length);
@@ -267,16 +336,21 @@ const view3d = (() => {
     hideFrom(pools.carrots, carrots.length);
   }
 
-  function render(dt) {
-    if (!renderer || !mp.snap) return;
+  function render(dt, src) {
+    if (!renderer) return;
     show(true);
-    moveCamera(dt);
-    syncPlayers(dt);
+    if (firstPerson !== !!src.first) { firstPerson = !!src.first; fit(); }
+    useArena(src.world);
+    last.x = src.me.x; last.y = src.me.y;
+    moveCamera(dt, src);
+    syncPlayers(dt, src.actors, src.first);
+    syncEnemies(src.enemies || []);
+    holdGun(src, dt);
     syncShots();
     syncClouds();
     syncSparks();
     syncItems();
-    updateStorm3d(arena, mp.snap.st);
+    updateStorm3d(arena, src.storm || null);
     renderer.render(scene, camera);
   }
 
@@ -294,13 +368,13 @@ const view3d = (() => {
   }
 
   function pick(sx, sy) {
-    if (!renderer) return { x: mp.me.x, y: mp.me.y };
+    if (!renderer) return { x: last.x, y: last.y };
     ray.setFromCamera(new THREE.Vector2(sx / W * 2 - 1, 1 - sy / H * 2), camera);
     const hit = ray.ray.intersectPlane(aimPlane, new THREE.Vector3());
     if (hit) return { x: hit.x, y: hit.z };
     // (pointing at the sky: aim far away in that direction)
     const d = ray.ray.direction;
-    return { x: mp.me.x + d.x * 2000, y: mp.me.y + d.z * 2000 };
+    return { x: last.x + d.x * 2000, y: last.y + d.z * 2000 };
   }
 
   return { init, render, show, toScreen, pick, aimHeight: AIM_HEIGHT, models, get ready() { return !!renderer; }, get scene() { return scene; } };

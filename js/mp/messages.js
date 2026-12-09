@@ -110,6 +110,7 @@ function onEvent(e) {
       }
       capList(bullets, 500);
       if (!list.length) break;
+      if (mine) fpKick(); // first person: the gun kicks back (view3d/fp.js)
       const x = WX(list[0][1]), y = WY(list[0][2]);
       const now = performance.now();
       if (mine || (onScreen(x, y) && now - mp.lastOtherShot > 90)) { // don't let 10 SMGs drown everything

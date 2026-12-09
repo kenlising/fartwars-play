@@ -6,7 +6,7 @@ function mpDraw() {
   if (state === 'mpmenu') return drawMpMenu();
   if (mp.status === 'playing' && mp.snap) {
     const st = mp.snap.st;
-    if (mp.view3d) drawBrawl(); // 3D Brawl: the 3D view, with labels on top (brawl/brawl.js)
+    if (mp.view3d) draw3d(mpScene()); // in 3D: the 3D view, with labels on top (view3d/play3d.js)
     else drawWorld(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY,
                    { actors: drawMpPlayers, over: st && (() => drawStorm(st, MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY)) });
     drawMpHud();
@@ -77,7 +77,7 @@ function drawMpHud() {
   const storm = stormLine(s.tl);
   if (storm) { textStyle(14, '#c8e65a', { bold: true, align: 'center' }); ctx.fillText(storm, W / 2, 46); }
   if (s.st && me && me.al && mp.me.alive && outsideStorm({ x: s.st[0], y: s.st[1], r: s.st[2] }, mp.me.x, mp.me.y)) {
-    drawStormWarning(s.st, mp.me, mpScreen);
+    drawStormWarning(s.st, mp.me, view3dMode === 'first' && mp.view3d ? fpScreen : mpScreen);
   }
 
   // kill feed

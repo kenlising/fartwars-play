@@ -1,5 +1,5 @@
 // Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
-// The main menu (Classic, Bean Swarm, 3D Brawl, Multiplayer), and the "your animal | your name" buttons it shares with the multiplayer menu.
+// The main menu (Classic, Bean Swarm, 3D, Multiplayer), and the "your animal | your name" buttons it shares with the multiplayer menu.
 
 function menuLayout() {
   const w = Math.min(340, W - 40), h = 58, x = W / 2 - w / 2, gap = 16;
@@ -17,9 +17,10 @@ function menuLayout() {
 
 function menuTap(x, y) {
   const L = menuLayout();
+  if ([L.classic, L.swarm, L.multi].some(r => inside(x, y, r))) view3dMode = null; // the top-down 2D game
   if (inside(x, y, L.classic)) start();
   else if (inside(x, y, L.swarm)) startSwarm();
-  else if (inside(x, y, L.brawl)) startBrawl();
+  else if (inside(x, y, L.brawl)) open3dMenu(); // 3D: Brawl vs bots, Classic or online, over the shoulder or first person (view3d/play3d.js)
   else if (inside(x, y, L.multi)) openMultiplayer();
   else youTap(x, y, L, 'menu');
 }
@@ -34,7 +35,7 @@ function drawMenu() {
   drawButton(L.swarm, 'Bean Swarm', '#e0b85a', { sub: 'Arcade shooter' });
   drawButton(L.multi, insideClaude ? 'Multiplayer ↗' : pendingCode ? `Join room ${pendingCode}` : 'Multiplayer', '#9be06a',
     { sub: `Online · up to ${MULTIPLAYER.maxPlayers}` });
-  drawButton(L.brawl, '3D Brawl', '#7fd0e0', { sub: 'You vs bots, in 3D' });
+  drawButton(L.brawl, '3D', '#7fd0e0', { sub: 'Brawl · first person' });
   drawYouButtons(L);
   textStyle(12, '#777', { align: 'center', base: 'bottom' });
   ctx.fillText(AUTHOR, W / 2, H - 8); // the author credit (see LICENSE)

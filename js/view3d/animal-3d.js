@@ -322,3 +322,46 @@ function animateAnimal(m, s, dt) {
   m.glowRing.material.opacity = 0.4 + 0.3 * Math.sin(t * 8);
   setModelLook(m, s.ghost ? 'ghost' : s.hurt ? 'hurt' : 'normal');
 }
+
+// ---------- Classic's enemies: angry balls of gas, hopping towards you ----------
+
+// e: an enemy (classic/enemies.js): its size r and colour.
+function buildFoe(e) {
+  const root = new THREE.Group(), body = new THREE.Group();
+  root.add(body);
+  const s = e.r * MODEL_SCALE;
+  blobShadow(root, s * 1.05);
+  const blob = part(body, sphereGeo(16), mat(e.color), 0, s, 0, s, s * 0.9, s);
+  const dark = mat('#2a1a1a');
+  for (const z of [-1, 1]) {
+    part(body, sphereGeo(10), mat('#ffffff'), s * 0.72, s * 1.15, z * s * 0.34, s * 0.24);
+    part(body, sphereGeo(8), mat('#111111'), s * 0.9, s * 1.13, z * s * 0.32, s * 0.12);
+    const brow = part(body, boxGeo(), dark, s * 0.78, s * 1.42, z * s * 0.32, s * 0.1, s * 0.08, s * 0.42);
+    brow.rotation.x = z * 0.45; // slanted down in the middle: angry
+    part(body, sphereGeo(8), mat(e.color), 0, s * 0.15, z * s * 0.45, s * 0.3, s * 0.2, s * 0.3); // feet
+  }
+  part(body, boxGeo(), dark, s * 0.86, s * 0.72, 0, s * 0.1, s * 0.1, s * 0.55); // a cross little mouth
+  const gas = part(body, sphereGeo(12), mat('#96c83c', { opacity: 0.45 }), 0, s, 0, s * 1.12);
+  return { root, body, blob, gas, color: e.color, seed: Math.random() * 10 };
+}
+
+// Hops along after `target` ({x, y}), flashing white when hit and green when gassed.
+function animateFoe(m, e, target) {
+  const t = performance.now() / 1000;
+  m.root.position.set(e.x, 0, e.y);
+  const hop = Math.abs(Math.sin(t * 9 + m.seed));
+  m.body.position.y = hop * e.r * 0.45;
+  m.body.scale.set(1 + (1 - hop) * 0.12, 1 - (1 - hop) * 0.15, 1 + (1 - hop) * 0.12); // squashes as it lands
+  m.body.rotation.y = yaw(Math.atan2(target.y - e.y, target.x - e.x));
+  m.blob.material = e.flash > 0 ? mat('#ffffff') : mat(m.color);
+  m.gas.visible = e.gassed > 0;
+}
+
+// A health pack (Classic): a fat red heart.
+function buildHeart() {
+  const g = new THREE.Group(), red = mat('#e8304f');
+  for (const z of [-1, 1]) part(g, sphereGeo(12), red, 0, 3, z * 3.6, 5);
+  const tip = part(g, coneGeo(12), red, 0, -4.5, 0, 7.2, 10, 4.2);
+  tip.rotation.z = Math.PI;
+  return g;
+}

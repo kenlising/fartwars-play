@@ -30,7 +30,7 @@ function drawMpMenu() {
   clearScreen();
   drawSoundIndicator();
   const L = mpMenuLayout();
-  drawTitle('MULTIPLAYER', L.quick.y - 70, 40);
+  drawTitle(view3dMode ? 'ONLINE IN 3D' : 'MULTIPLAYER', L.quick.y - 70, 40);
 
   drawButton(L.quick, 'Quick play', '#9be06a', { sub: 'Jump into a public battle with anyone' });
   drawButton(L.create, 'Create room', '#d4dc5a', { sub: `Get a code to share · up to ${MULTIPLAYER.maxPlayers} players` });
@@ -58,7 +58,7 @@ function mpMenuTap(x, y) {
     if (clean) mpStart({ type: 'join', code: clean });
     else { mp.status = 'failed'; mp.statusText = 'That room code is not valid. Codes are 5 letters and numbers.'; state = 'mp'; }
   }
-  else if (inside(x, y, L.back)) state = 'menu';
+  else if (inside(x, y, L.back)) state = view3dMode ? 'menu3d' : 'menu'; // (back where it was opened from)
   else youTap(x, y, L, 'mpmenu');
 }
 

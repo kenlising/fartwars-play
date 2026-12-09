@@ -85,6 +85,10 @@ function mpStart(mode) {
   mp.statusText = 'Connecting…';
   mp.view3d = null; mp.bots = null; // (3D Brawl's, brawl/brawl.js)
   if (mode.type === 'bots') return; // 3D Brawl: no one to connect to, it hosts its own match (brawl/brawl.js)
+  if (view3dMode) { // an online battle from the 3D menu: the 3D view takes over the drawing once it's loaded
+    view3d.init().then(() => { if (state === 'mp' && mp.mode === mode) mp.view3d = view3d; })
+      .catch(() => {}); // (no 3D graphics: it stays the normal 2D view)
+  }
 
   net.join(mode, { t: 'hello', name: playerName, an: myAnimal }, {
     status: text => { mp.statusText = text; },
@@ -131,8 +135,9 @@ function mpLeave() {
   net.leave();
   mp.host = null;
   mp.status = 'idle';
-  const brawl = !!mp.view3d || (mp.mode && mp.mode.type === 'bots');
-  state = brawl ? 'menu' : 'mpmenu'; // 3D Brawl started from the main menu
+  const brawl = !!(mp.mode && mp.mode.type === 'bots');
+  state = brawl ? 'menu3d' : 'mpmenu'; // (3D Brawl started from the 3D menu, view3d/play3d.js)
+  fpUnlock();
   if (mp.view3d) mp.view3d.show(false);
   mp.view3d = null; mp.bots = null;
   releaseAll();
@@ -141,8 +146,10 @@ function mpLeave() {
 
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (state === 'mp') mpLeave(); // (3D Brawl: back to the main menu)
-  else if (state === 'mpmenu') state = 'menu';
+  if (fpJustUnlocked()) return; // (first person: that Esc let go of the mouse, view3d/fp.js)
+  if (state === 'mp') mpLeave(); // (3D Brawl: back to the 3D menu)
+  else if (state === 'mpmenu') state = view3dMode ? 'menu3d' : 'menu';
+  else if (state === 'menu3d') state = 'menu'; // (the 3D menu, view3d/play3d.js)
 });
 
 // ---------- every frame ----------
@@ -165,8 +172,14 @@ function mpUpdate(dt) {
   // aim and trigger: right thumbstick on touch screens, otherwise the mouse
   let aim, tx, ty, firing;
   // fire stick: auto-aims at the nearest other player you can see (not sneaking Foxes)
-  const ta = touchAim(me.x, me.y, [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)), GUNS[player.gun].speed);
-  if (ta) {
+  const seen = [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak));
+  const first = view3dMode === 'first' && mp.view3d; // first person (view3d/fp.js): you aim where you look
+  const ta = first ? null : touchAim(me.x, me.y, seen, GUNS[player.gun].speed);
+  if (first) {
+    const f = fpUpdate(dt, me, seen, GUNS[player.gun].speed);
+    aim = f.aim; tx = f.x; ty = f.y;
+    firing = fpFiring();
+  } else if (ta) {
     tx = ta.x; ty = ta.y;
     aim = Math.atan2(ty - me.y, tx - me.x);
     firing = true;
@@ -207,6 +220,7 @@ function mpUpdate(dt) {
   else if (me.alive && fx.leap) { leapStep(fx.leap, me, dt); if (fx.leap.t <= 0) fx.leap = null; }
   else if (me.alive && !(fx.hib > 0)) walk(me, dt, WW, WH); // (a hibernating Bear can't move)
   if (me.alive) updateFacing(me, px, py, dt);
+  if (first) me.facing = fp.yaw; // (first person: your body faces where you look, for everyone else)
   player.x = me.x; player.y = me.y;
   if (fx.hib > 0) firing = false; // or shoot
 

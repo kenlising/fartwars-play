@@ -1,7 +1,7 @@
 // Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The game's screens, and Classic's flow: starting, waves, pausing, game over, best score.
 // state: 'menu', 'look' (choosing an animal), 'play' / 'dead' (Classic), 'swarm' (Bean Swarm, js/swarm/),
-// 'mpmenu' / 'mp' (multiplayer, js/mp/).
+// 'mpmenu' / 'mp' (multiplayer and 3D Brawl, js/mp/), 'menu3d' (the 3D menu, js/view3d/play3d.js).
 let state = 'menu';
 let wave = 0;
 let score = 0;
@@ -33,7 +33,7 @@ function setPaused(on) {
   releaseAll();
 }
 addEventListener('keydown', e => {
-  if (state === 'play' && !e.repeat && (e.key === 'p' || e.key === 'P' || e.key === 'Escape')) setPaused(!paused);
+  if (state === 'play' && !e.repeat && (e.key === 'p' || e.key === 'P' || (e.key === 'Escape' && !fpJustUnlocked()))) setPaused(!paused);
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); }); // phone call, app switch…
 

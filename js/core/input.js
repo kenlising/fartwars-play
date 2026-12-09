@@ -21,8 +21,9 @@ function screenTap(x, y) {
   switch (state) {
     case 'menu': menuTap(x, y); return true;           // screens/menu.js
     case 'mpmenu': mpMenuTap(x, y); return true;       // mp/screens.js
+    case 'menu3d': menu3dTap(x, y); return true;       // view3d/play3d.js
     case 'look': lookTap(x, y); return true;           // screens/look.js
-    case 'dead': if (canStart()) state = 'menu'; return true;
+    case 'dead': if (canStart()) state = view3dMode ? 'menu3d' : 'menu'; return true;
     case 'mp': return mpTap(x, y);                     // mp/screens.js
     case 'play': return classicTap(x, y);              // classic/hud.js
     case 'swarm': return swarmTap(x, y);               // swarm/draw.js
@@ -35,12 +36,18 @@ cv.addEventListener('pointerdown', e => {
   const p = eventToGame(e);
   const isMouse = e.pointerType === 'mouse';
   touchMode = !isMouse;
+  if (isMouse && fp.locked) { // first person, mouse grabbed: buttons fire and use skills, nothing to tap (view3d/fp.js)
+    if (e.button === 2) requestSkill(); else if (e.button === 0) mouse.down = true;
+    return;
+  }
   if (isMouse) {
     mouse.x = p.x; mouse.y = p.y;
     if (e.button === 2) { requestSkill(); return; } // right-click: animal skill (skills/skills.js)
     if (e.button !== 0) return;
   }
-  if (screenTap(p.x, p.y)) return;
+  const used = screenTap(p.x, p.y);
+  if (isMouse && fpWantsLock()) fpLock(); // first person: a click grabs the mouse to look around with
+  if (used) return;
   if (isMouse) { mouse.down = true; try { cv.setPointerCapture(e.pointerId); } catch (err) {} } // hear the release even outside the window
   else grabStick(e.pointerId, p);
 });
@@ -92,5 +99,5 @@ function moveInput() {
   let y = (keys['s'] ? 1 : 0) - (keys['w'] ? 1 : 0) + s.y;
   const len = Math.hypot(x, y);
   if (len > 1) { x /= len; y /= len; }
-  return { x, y };
+  return fpOn() ? fpMove(x, y) : { x, y }; // first person: forwards is the way you look (view3d/fp.js)
 }

@@ -3,7 +3,7 @@
 // it moves itself and sends the host its position, aim, trigger and skill presses
 // (host.input), so the host's rules treat bots and people exactly the same.
 //
-// createBots(host, count) adds the bots to the match and returns
+// createBots(host, count, level) adds the bots to the match and returns
 //   think(dt)    every host tick, before host.tick: each bot decides what to do and sends it
 //   hear(events) the host's events (a charging Cow's push moves a bot, as it would a player)
 //
@@ -21,7 +21,7 @@ const BOT_RANGE = GUNS.map(g => ({
   reach: g.speed * (g.life || 1.2) * 0.85,
 }));
 
-function createBots(host, count) {
+function createBots(host, count, level = BRAWL.levels.normal) { // level: how good they are (BRAWL.levels)
   const S = host.state, WW = MULTIPLAYER.world.w, WH = MULTIPLAYER.world.h;
   const bots = [], seen = new Map(); // seen: everyone's last spot and speed (for leading shots)
 
@@ -45,7 +45,7 @@ function createBots(host, count) {
   // The player to fight: the nearest one it can see (not sneaking, not just respawned),
   // sticking with its current target unless someone is a lot closer.
   function pickTarget(b) {
-    let best = null, bestD = BRAWL.sight;
+    let best = null, bestD = level.sight;
     for (const o of S.players.values()) {
       if (o.id === b.id || !o.alive || o.protect > 0 || o.fx.sneak > 0) continue;
       const d = dist(b, o) * (o.id === b.target ? 0.75 : 1);
@@ -81,7 +81,7 @@ function createBots(host, count) {
       case 'sneak': ok = foe && p.hp < 40; break;
       case 'carrot': ok = foe && d > 100 && d < sk.range; break;
     }
-    if (!ok || Math.random() > 0.05) return false; // (not instantly: like a person deciding)
+    if (!ok || Math.random() > level.skill) return false; // (not instantly: like a person deciding)
     // the moves start on the bot's side straight away, as they do for a player (see client.js)
     if (sk.kind === 'roll' || sk.kind === 'stampede') {
       b.fx.dash = { t: sk.dur, puffT: 0, kind: sk.kind, hit: new Set(), dx: (foe.x - b.x) / (d || 1), dy: (foe.y - b.y) / (d || 1) };
@@ -139,7 +139,7 @@ function createBots(host, count) {
 
     // ---------- moving (a skill move takes over, as it does for players) ----------
     const sk = skillOf(p.animal);
-    const speed = PLAYER.speed * BRAWL.botSpeed;
+    const speed = PLAYER.speed * level.speed;
     if (b.fx.dash) { dashStep(b.fx.dash, b, sk, dt, WW, WH, null); if (b.fx.dash.t <= 0) b.fx.dash = null; }
     else if (b.fx.leap) { leapStep(b.fx.leap, b, dt); if (b.fx.leap.t <= 0) b.fx.leap = null; }
     else if (!(b.fx.hib > 0)) moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
@@ -151,11 +151,11 @@ function createBots(host, count) {
       // lead the shot: aim where they'll be when the fart gets there
       const v = seen.get(foe.id) || { vx: 0, vy: 0 }, time = d / GUNS[gun].speed;
       tx = foe.x + v.vx * time; ty = foe.y + v.vy * time;
-      if ((b.errT -= dt) <= 0) { b.err = (Math.random() * 2 - 1) * BRAWL.aimError; b.errT = 0.3 + Math.random() * 0.5; }
+      if ((b.errT -= dt) <= 0) { b.err = (Math.random() * 2 - 1) * level.aimError; b.errT = 0.3 + Math.random() * 0.5; }
       b.aim = turnToward(b.aim, Math.atan2(ty - b.y, tx - b.x) + b.err, dt, 9);
       const lined = Math.abs(angleGap(b.aim, Math.atan2(ty - b.y, tx - b.x))) < 0.35;
       b.burstT = (b.burstT + dt) % 1.5; // the SMG fires in bursts (1 s on, 0.5 s off) to save gas
-      fire = b.seeT > BRAWL.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && (gun !== 1 || b.burstT < 1);
+      fire = b.seeT > level.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && (gun !== 1 || b.burstT < 1);
       useSkill(b, p, sk, foe, d);
     } else if (len > 0.1) b.aim = turnToward(b.aim, Math.atan2(gy, gx), dt, 6);
 
@@ -186,5 +186,5 @@ function createBots(host, count) {
     }
   }
 
-  return { think, hear, bots };
+  return { think, hear, bots, level };
 }

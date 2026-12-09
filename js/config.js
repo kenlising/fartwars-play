@@ -190,10 +190,15 @@ const MULTIPLAYER = {
 const BRAWL = {
   bots: 5,              // computer players you fight
   lobbySeconds: 8,      // between matches: time to change animal before the next one
-  botSpeed: 0.9,        // bots walk at this share of your speed
-  aimError: 0.14,       // how far off a bot's aim can wander (radians)
-  reaction: 0.35,       // seconds before a bot starts shooting at someone it just spotted
-  sight: 700,           // how far bots can see
+  // difficulty (picked in the 3D menu):
+  //   speed: share of your walking speed   aimError: how far off their aim wanders (radians)
+  //   reaction: seconds before shooting at someone just spotted   sight: how far they see
+  //   skill: chance each moment that a bot uses its skill when it would help
+  levels: {
+    easy:   { name: 'Easy',   speed: 0.75, aimError: 0.32, reaction: 0.8,  sight: 550, skill: 0.02 },
+    normal: { name: 'Normal', speed: 0.9,  aimError: 0.14, reaction: 0.35, sight: 700, skill: 0.05 },
+    hard:   { name: 'Hard',   speed: 1.0,  aimError: 0.05, reaction: 0.15, sight: 950, skill: 0.12 },
+  },
 };
 
 // The Fart Storm: gas closing in during a multiplayer match (js/mp/storm.js).

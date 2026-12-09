@@ -7,8 +7,12 @@ https://kenlising.github.io/fartwars-play/
 - **Bean Swarm**: an arcade shooter. Angry beans, chilis and broccoli fly in, line up and dive at
   you while you slide along the bottom farting upwards. Three lives; power-ups drop from divers.
   Your animal's skill unlocks at wave 2, and the SMG, Shotgun and Fartzooka at waves 3, 4 and 6.
-- **3D Brawl**: the battle royale against 5 computer players, drawn in 3D. Works offline, with
-  nothing sent over the internet. The rules are the multiplayer ones; only the picture is 3D.
+- **3D**: play in 3D, over the shoulder or in **first person**:
+  - **Brawl vs bots**: the battle royale against 5 computer players (Easy, Normal or Hard).
+    Works offline, with nothing sent over the internet.
+  - **Classic waves** and **Online battle**: the same Classic and multiplayer games, in 3D.
+  - First person: click, then move the mouse to look; WASD walks the way you look; Esc frees
+    the mouse. On phones the right thumb turns and fires. A radar shows who's around you.
 - **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
 - **Multiplayer**: a 3-minute battle royale for up to 10 players. A kill is worth 1 point,
   and helping with a kill (an assist) is worth 0.5. After 40 seconds the **Fart Storm** closes in:
@@ -71,19 +75,24 @@ written once.
 
 ### 3D Brawl and the 3D view (`js/brawl/`, `js/view3d/`)
 
-The trick: **the game itself is still 2D**. 3D Brawl is a multiplayer match hosted in your own
+The trick: **the game itself is still 2D**, in every mode. Classic and online battles keep their
+own rules; the 3D view only draws them. 3D Brawl is a multiplayer match hosted in your own
 browser (by `host.js`'s rules), with bots instead of people. Each bot moves itself and sends its
 controls to the host, just as a connected player would. The 3D is a picture drawn on a second
 canvas underneath the normal one, which stays on top for the HUD, the buttons and every tap.
 Each frame the view copies the flat game across: a player's 3D spot is (x, height of a hop, y)
-and its turn is the way it faces. Height is only for show.
+and its turn is the way it faces. Height is only for show. First person changes only the camera
+and the controls: looking around turns one angle (the way you face on the map), and you aim
+straight out from the middle of the screen.
 
 | File | What it does |
 |---|---|
-| `kit.js` | Loads Three.js (only when 3D Brawl starts), shared materials and shapes, emoji pictures |
+| `kit.js` | Loads Three.js (only when a 3D game starts), shared materials and shapes, emoji pictures |
 | `animal-3d.js` | The 10 animals and 4 guns built from spheres, cones and capsules (no model files), and animating them: walking, wagging, blinking, a tummy that grows with gas, rolls, leaps, naps and sneaking |
 | `arena-3d.js` | The mown field, fence, trees, barn, sky and lights, and the Fart Storm's wall of gas |
-| `view.js` | The camera (behind and above you, gliding after you), copying players, shots, gas, food and sparks into the scene, and finding the arena spot under the mouse |
+| `view.js` | The camera (over the shoulder, or at your eyes with your gun in view), copying players, Classic's enemies, shots, gas, food and sparks into the scene, and finding the arena spot under the mouse |
+| `fp.js` | First person: grabbing the mouse to look around, walking the way you look, aiming down the middle (with a nudge onto targets by the crosshair), the crosshair, radar and red hurt flash |
+| `play3d.js` | The 3D menu (camera, bot difficulty, which game), and turning Classic or a multiplayer match into what the view draws, with names and floating numbers on top |
 
 ### Tests and tools
 
