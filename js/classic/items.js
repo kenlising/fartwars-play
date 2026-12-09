@@ -19,6 +19,9 @@ function spawnFood() {
 function rollDrop(x, y) {
   const r = Math.random();
   if (r < DROPS.healthChance) return pickups.push({ x, y, type: 'hp', t: DROPS.healthLifetime });
+  if (Math.random() < POWERUP_DROPS.classicChance) { // a power-up (config.js)
+    return pickups.push({ x, y, type: 'power', power: Math.random() * POWERUPS.length | 0, t: POWERUP_DROPS.classicLifetime });
+  }
   if (r >= DROPS.healthChance + DROPS.gunChance) return;
   const locked = GUNS.map((g, i) => i).filter(i => !player.owned[i]);
   if (locked.length) pickups.push({ x, y, type: 'gun', gun: locked[Math.random() * locked.length | 0], t: DROPS.gunLifetime });
@@ -47,15 +50,21 @@ function updateItems(dt) {
     if (Math.hypot(p.x - player.x, p.y - player.y) >= player.r + 14) continue;
     p.t = 0;
     if (p.type === 'hp') { player.hp = Math.min(PLAYER.maxHp, player.hp + DROPS.healAmount); sfx.heal(); }
+    else if (p.type === 'power') { // a power-up: for a while
+      const P = POWERUPS[p.power];
+      if (P.id === 'shield') { player.pw.shield = P.amount; player.pw.shieldT = P.dur; } else player.pw[P.id] = P.dur;
+      addFloater(player.x, player.y - 30, `${P.icon} ${P.name}!`, P.color);
+      sfx.gunPickup();
+    }
     else giveGun(p.gun);
     burst(p.x, p.y, '#fff', 12);
   }
   pickups = pickups.filter(p => p.t > 0);
 
-  // blown-up gas barrels come back after a while (once nobody is standing where they go)
+  // blown-up barrels and smashed crates come back after a while (once nobody is standing where they go)
   for (const o of obstacles) {
     if (!o.down || (o.back -= dt) > 0) continue;
-    const clear = [player, ...enemies].every(b => Math.hypot(b.x - o.x, b.y - o.y) > o.r + (b.r || PLAYER.radius) + 6);
-    if (clear) { o.down = false; o.hp = BARREL.hp; }
+    const clear = [player, ...enemies].every(b => !obstacleAt(b.x, b.y, [{ ...o, down: false }], (b.r || PLAYER.radius) + 6));
+    if (clear) { o.down = false; o.hp = breakHp(o.kind); }
   }
 }

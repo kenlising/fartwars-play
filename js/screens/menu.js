@@ -52,11 +52,11 @@ function drawMenu() {
   ], L.textY, 15, '#aaa', 1.6);
 }
 
-// The map button (main menu and 3D menu): tap for the next map, or Random.
-function drawMapButton(r) {
+// A setting button you tap to go to the next choice (the map; in the 3D menu also the mode and teams).
+function drawMapButton(r, label = mapLabel()) {
   drawFrame(r, { fill: '#1e2027', stroke: '#c9b04a', width: 2 });
   textStyle(15, '#eee', { bold: true, align: 'center', base: 'middle' });
-  ctx.fillText(mapLabel() + '  ▸', r.x + r.w / 2, r.y + r.h / 2, r.w - 12);
+  ctx.fillText(label + '  ▸', r.x + r.w / 2, r.y + r.h / 2, r.w - 12);
 }
 
 // ---------- your animal and name (main menu and multiplayer menu) ----------

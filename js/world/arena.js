@@ -5,7 +5,7 @@
 // Empties the arena (a new game or match, or leaving one).
 function clearWorld() {
   bullets = []; clouds = []; foods = []; pickups = []; carrots = [];
-  obstacles = []; // (no cover until a map is picked: world/maps.js)
+  obstacles = []; pads = []; tunnels = []; // (no cover until a map is picked: world/maps.js)
   clearEffects();
 }
 
@@ -25,11 +25,33 @@ function drawFloor(ww, wh, camX, camY) {
   ctx.strokeRect(0, 0, ww, wh);
 }
 
+// Jump pads (a springy ring with an arrow the way it flings you) and secret tunnels (holes in
+// the ground: step in one, pop out of the other).
+function drawMapFeatures() {
+  const t = performance.now() / 1000;
+  for (const h of tunnels.flatMap(tn => [tn.a, tn.b])) {
+    ellipse(h.x, h.y, TUNNELS.radius + 4, TUNNELS.radius, '#3b2a1e');
+    ellipse(h.x, h.y + 2, TUNNELS.radius - 3, TUNNELS.radius - 6, '#0b0806');
+  }
+  for (const p of pads) {
+    const a = Math.atan2(p.ty - p.y, p.tx - p.x), pulse = 1 + 0.08 * Math.sin(t * 6);
+    circle(p.x, p.y, PADS.radius * pulse, '#2f4a6b');
+    ring(p.x, p.y, PADS.radius * pulse, '#7fd0e0', 4);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(a);
+    tri(14, 0, -8, -10, -8, 10, '#e0f7ff');
+    ctx.restore();
+  }
+}
+
 // The map's obstacles, seen from above (world/maps.js), each with a shadow.
 function drawObstacles() {
   const t = performance.now() / 1000;
   for (const o of obstacles) {
     const k = OBSTACLE_KINDS[o.kind];
+    if (o.down && o.kind === 'crate') { // a smashed crate: scattered planks
+      for (let i = 0; i < 5; i++) { ctx.save(); ctx.translate(o.x + Math.cos(i * 2.4) * o.w * 0.35, o.y + Math.sin(i * 1.7) * o.h * 0.35); ctx.rotate(i * 1.3); box(-12, -3, 24, 6, k.dark); ctx.restore(); }
+      continue;
+    }
     if (o.down) { ellipse(o.x, o.y, o.r * 1.4, o.r * 1.1, 'rgba(0, 0, 0, 0.35)'); continue; } // a blown-up barrel's scorch mark
     if (o.r) {
       groundShadow(o.x + 5, o.y + 7, o.r, o.r * 0.9, 0.3);
@@ -49,6 +71,7 @@ function drawObstacles() {
       const x = o.x - o.w / 2, y = o.y - o.h / 2;
       box(x + 6, y + 8, o.w, o.h, 'rgba(0, 0, 0, 0.3)');
       box(x, y, o.w, o.h, k.color);
+      if (o.hp && o.hp < breakHp(o.kind) * 0.5) { ctx.globalAlpha = 0.25; box(x, y, o.w, o.h, '#000'); ctx.globalAlpha = 1; } // a beaten-up crate darkens
       ctx.strokeStyle = k.dark; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, o.w - 3, o.h - 3);
       ctx.lineWidth = 2; ctx.beginPath();
       if (o.kind === 'crate' || o.kind === 'metal') { ctx.moveTo(x, y); ctx.lineTo(x + o.w, y + o.h); ctx.moveTo(x + o.w, y); ctx.lineTo(x, y + o.h); }
@@ -71,6 +94,7 @@ function drawWorld(ww, wh, camX, camY, { under = null, actors = null, over = nul
   ctx.translate(-camX, -camY);
   drawFloor(ww, wh, camX, camY);
   if (!empty) {
+    drawMapFeatures();
     drawFood();
     drawPickups();
     drawObstacles();

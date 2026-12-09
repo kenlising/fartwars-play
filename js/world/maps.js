@@ -3,7 +3,10 @@
 //
 // Obstacles block walking and shots (gas clouds drift over them, and a leaping Frog or a thrown
 // carrot sails over), so you can hide behind them and pop out to shoot. Red gas barrels blow up
-// when shot (BARREL in config.js) and come back a while later.
+// when shot (BARREL in config.js), wooden crates break after enough hits (CRATE), and both come
+// back a while later, so cover keeps changing.
+// Jump pads fling you across the map (over cover), and secret tunnels take you from one end
+// of the map to the other (PADS, TUNNELS).
 //
 // Positions are fractions of the arena (0..1), so one layout fits both Classic's arena and the
 // bigger multiplayer one; sizes are in arena units, so a crate is the same size in both.
@@ -39,9 +42,12 @@ const THEMES = {
              fleckA: '#7f7f7d', fleckB: '#acacaa', fields: '#7d7b76', trunk: '#5e4a36', crown: '#55604a', crown2: '#66705a', bush: '#6b6f60', flowers: false },
 };
 
+// pads: [x, y, tx, ty] a jump pad at (x, y) flinging you to (tx, ty)   tunnels: [x1, y1, x2, y2] its two ends
 const MAPS = [
-  { id: 'field', name: 'Open Field', theme: 'grass', obstacles: [] }, // no cover at all: the original game
-  { id: 'barnyard', name: 'Barnyard', theme: 'farm', obstacles: [
+  { id: 'field', name: 'Open Field', theme: 'grass', obstacles: [], // no cover at all: the original game
+    pads: [[0.2, 0.5, 0.55, 0.18], [0.8, 0.5, 0.45, 0.82]], tunnels: [[0.06, 0.08, 0.94, 0.92]] },
+  { id: 'barnyard', name: 'Barnyard', theme: 'farm',
+    pads: [[0.06, 0.5, 0.3, 0.1], [0.94, 0.5, 0.7, 0.9]], tunnels: [[0.25, 0.06, 0.75, 0.94]], obstacles: [
     { k: 'crate', x: 0.25, y: 0.25, w: 70, h: 70 }, { k: 'crate', x: 0.75, y: 0.25, w: 70, h: 70 },
     { k: 'crate', x: 0.25, y: 0.75, w: 70, h: 70 }, { k: 'crate', x: 0.75, y: 0.75, w: 70, h: 70 },
     { k: 'hay', x: 0.5, y: 0.17, r: 36 }, { k: 'hay', x: 0.5, y: 0.83, r: 36 },
@@ -51,7 +57,8 @@ const MAPS = [
     { k: 'barrel', x: 0.38, y: 0.2, r: 18 }, { k: 'barrel', x: 0.62, y: 0.8, r: 18 },
     { k: 'barrel', x: 0.1, y: 0.14, r: 18 }, { k: 'barrel', x: 0.9, y: 0.86, r: 18 },
   ] },
-  { id: 'canyon', name: 'Desert Canyon', theme: 'desert', obstacles: [
+  { id: 'canyon', name: 'Desert Canyon', theme: 'desert', // (the pads fling you over the canyon walls)
+    pads: [[0.2, 0.38, 0.42, 0.42], [0.8, 0.62, 0.58, 0.58]], tunnels: [[0.06, 0.94, 0.94, 0.06]], obstacles: [
     { k: 'wall', x: 0.3, y: 0.38, w: 28, h: 260 }, { k: 'wall', x: 0.7, y: 0.62, w: 28, h: 260 },
     { k: 'rock', x: 0.18, y: 0.2, r: 58 }, { k: 'rock', x: 0.82, y: 0.8, r: 58 },
     { k: 'rock', x: 0.6, y: 0.2, r: 44 }, { k: 'rock', x: 0.4, y: 0.8, r: 44 },
@@ -60,7 +67,8 @@ const MAPS = [
     { k: 'cactus', x: 0.2, y: 0.5, r: 15 }, { k: 'cactus', x: 0.8, y: 0.5, r: 15 },
     { k: 'barrel', x: 0.32, y: 0.75, r: 18 }, { k: 'barrel', x: 0.68, y: 0.25, r: 18 }, { k: 'barrel', x: 0.5, y: 0.08, r: 18 },
   ] },
-  { id: 'pines', name: 'Snowy Pines', theme: 'snow', obstacles: [
+  { id: 'pines', name: 'Snowy Pines', theme: 'snow',
+    pads: [[0.08, 0.28, 0.4, 0.13], [0.92, 0.72, 0.6, 0.87]], tunnels: [[0.05, 0.5, 0.95, 0.5]], obstacles: [
     ...[[0.15, 0.18], [0.3, 0.12], [0.7, 0.14], [0.86, 0.22], [0.12, 0.42], [0.88, 0.58], [0.14, 0.82],
         [0.32, 0.88], [0.68, 0.86], [0.85, 0.8], [0.4, 0.3], [0.6, 0.7]].map(([x, y]) => ({ k: 'pine', x, y, r: 22 })),
     { k: 'ice', x: 0.5, y: 0.28, w: 120, h: 40 }, { k: 'ice', x: 0.5, y: 0.72, w: 120, h: 40 },
@@ -68,7 +76,8 @@ const MAPS = [
     { k: 'snowman', x: 0.62, y: 0.38, r: 26 }, { k: 'snowman', x: 0.38, y: 0.62, r: 26 },
     { k: 'barrel', x: 0.5, y: 0.12, r: 18 }, { k: 'barrel', x: 0.5, y: 0.88, r: 18 },
   ] },
-  { id: 'factory', name: 'Bean Factory', theme: 'factory', obstacles: [
+  { id: 'factory', name: 'Bean Factory', theme: 'factory',
+    pads: [[0.36, 0.5, 0.64, 0.12], [0.64, 0.5, 0.36, 0.88]], tunnels: [[0.04, 0.5, 0.96, 0.5]], obstacles: [
     { k: 'wall', x: 0.5, y: 0.22, w: 30, h: 200 }, { k: 'wall', x: 0.5, y: 0.78, w: 30, h: 200 },
     { k: 'wall', x: 0.2, y: 0.5, w: 220, h: 30 }, { k: 'wall', x: 0.8, y: 0.5, w: 220, h: 30 },
     { k: 'metal', x: 0.3, y: 0.28, w: 80, h: 60 }, { k: 'metal', x: 0.7, y: 0.28, w: 80, h: 60 },
@@ -83,6 +92,7 @@ const MAPS = [
 // ---------- the map being played ----------
 
 let obstacles = [];                 // the current arena's obstacles, in arena units (see useMap)
+let pads = [], tunnels = [];        // its jump pads { x, y, tx, ty } and tunnels { a, b } (ends { x, y, ex, ey })
 let currentMap = { index: 0, w: 0, h: 0 };
 const mapTheme = () => THEMES[(MAPS[currentMap.index] || MAPS[0]).theme];
 
@@ -92,14 +102,66 @@ function mapObstacles(index, ww, wh) {
   const m = MAPS[index] || MAPS[0];
   return m.obstacles.map(o => ({
     kind: o.k, x: o.x * ww, y: o.y * wh, ...(o.r ? { r: o.r } : { w: o.w, h: o.h }),
-    ...(OBSTACLE_KINDS[o.k].boom ? { hp: BARREL.hp, down: false, back: 0 } : {}),
+    ...(breakHp(o.k) ? { hp: breakHp(o.k), down: false, back: 0 } : {}),
   }));
+}
+
+// How much damage an obstacle of this kind takes before it blows up or breaks (0: it can't).
+const breakHp = kind => (kind === 'barrel' ? BARREL.hp : kind === 'crate' ? CRATE.hp : 0);
+// How long a blown-up barrel or broken crate takes to come back.
+const comeBackAfter = o => (o.kind === 'barrel' ? BARREL.respawn : CRATE.respawn);
+
+// Map `index`'s jump pads and tunnels for a ww x wh arena. A tunnel end's exit (ex, ey) is a
+// step out of the hole towards the middle of the map, so you don't drop straight back in.
+function mapPads(index, ww, wh) {
+  const m = MAPS[index] || MAPS[0];
+  return (m.pads || []).map(([x, y, tx, ty]) => ({ x: x * ww, y: y * wh, tx: tx * ww, ty: ty * wh }));
+}
+function mapTunnels(index, ww, wh) {
+  const m = MAPS[index] || MAPS[0];
+  const end = (x, y) => {
+    const ax = ww / 2 - x * ww, ay = wh / 2 - y * wh, l = Math.hypot(ax, ay) || 1;
+    return { x: x * ww, y: y * wh, ex: x * ww + ax / l * 44, ey: y * wh + ay / l * 44 };
+  };
+  return (m.tunnels || []).map(([x1, y1, x2, y2]) => ({ a: end(x1, y1), b: end(x2, y2) }));
 }
 
 // Switches the arena to map `index` (Classic at the start of a run, multiplayer from the host).
 function useMap(index, world) {
   currentMap = { index: MAPS[index] ? index : 0, w: world.w, h: world.h };
   obstacles = mapObstacles(currentMap.index, world.w, world.h);
+  pads = mapPads(currentMap.index, world.w, world.h);
+  tunnels = mapTunnels(currentMap.index, world.w, world.h);
+}
+
+// ---------- jump pads and tunnels (whoever moves `body` calls these: you, or a bot) ----------
+
+// Standing on a jump pad: starts a flight to where it points (a leap that isn't the Frog's skill,
+// so it doesn't splash). Returns true if it did.
+function tryPads(body, fx) {
+  if (fx.leap || fx.dash) return false;
+  for (const p of pads) {
+    if (Math.hypot(body.x - p.x, body.y - p.y) >= PADS.radius) continue;
+    fx.leap = { t: PADS.flight, dur: PADS.flight, x0: body.x, y0: body.y, x1: p.tx, y1: p.ty, pad: true };
+    return true;
+  }
+  return false;
+}
+
+// Stepping into a tunnel's hole: out of the other end (then a moment before it works again).
+function tryTunnels(body, dt) {
+  body.tunnelCd = (body.tunnelCd || 0) - dt;
+  if (body.tunnelCd > 0) return false;
+  for (const t of tunnels) {
+    for (const [a, b] of [[t.a, t.b], [t.b, t.a]]) {
+      if (Math.hypot(body.x - a.x, body.y - a.y) >= TUNNELS.radius) continue;
+      body.x = b.ex; body.y = b.ey;
+      body.tunnelCd = TUNNELS.cooldown;
+      pushOut(body, PLAYER.radius);
+      return true;
+    }
+  }
+  return false;
 }
 
 // ---------- which map to play (kept on this device) ----------

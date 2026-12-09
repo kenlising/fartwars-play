@@ -55,7 +55,7 @@ function updateSkillClassic(dt) {
   }
   if (fx.leap) {
     leapStep(fx.leap, player, dt);
-    if (fx.leap.t <= 0) { fx.leap = null; splash(player.x, player.y, sk, 'land'); }
+    if (fx.leap.t <= 0) { const padJump = fx.leap.pad; fx.leap = null; if (!padJump) splash(player.x, player.y, sk, 'land'); } // (a jump pad's flight doesn't splash)
     return true;
   }
   return fx.hib > 0;

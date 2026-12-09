@@ -20,7 +20,8 @@ function moveBy(body, dx, dy, ww, wh) {
 // Walks by the move controls (WASD or the left thumbstick, core/input.js).
 function walk(body, dt, ww, wh) {
   const m = moveInput();
-  moveBy(body, m.x * PLAYER.speed * dt, m.y * PLAYER.speed * dt, ww, wh);
+  const speed = PLAYER.speed * (body.speedMul || 1); // (speedMul: Speed Boots, carrying the bean)
+  moveBy(body, m.x * speed * dt, m.y * speed * dt, ww, wh);
 }
 
 // ---------- facing the way you walk ----------

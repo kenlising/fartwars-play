@@ -18,6 +18,16 @@ https://kenlising.github.io/fartwars-play/
   Crates, walls, rocks, hay, pines and ice are **cover**: they block walking and shots, so you can
   hide behind them and pop out to shoot. Red **gas barrels** blow up when shot, hurting everyone
   nearby but the shooter (who gets the credit), setting off other barrels, and come back later.
+- **Game modes** (3D Brawl, and private rooms, where the host picks): **Battle Royale** (the Fart
+  Storm closes in), **King of the Hill** (stand in the zone to score; it moves now and then) and
+  **Capture the Bean** (carry the giant bean to the pad; knock out the carrier to make them drop it).
+- **Teams**: 2v2 or 3v3, with friendly fire off. Bots fill any empty places, so you can play
+  teams with just a friend, or on your own.
+- **Power-ups** to fight over: 👟 Speed Boots, 💥 Double Damage and 🛡️ Shield Bubble.
+- **Kill cam**: when you're knocked out, the camera shows who got you and from where, with the
+  gun they used and the health they had left.
+- **Changing cover**: wooden crates break after enough hits (and come back later). **Jump pads**
+  fling you across the map, over cover, and **secret tunnels** take you from one end to the other.
 - **Health**: 150, and it slowly comes back after 4 seconds out of a fight. No gun knocks out a
   healthy player in one shot. Bots (Easy, Normal, Hard) rest between bursts, don't all gang up on
   you, and can be dodged by moving. The numbers are in `js/config.js` (`PLAYER`, `GUNS`, `BRAWL`).
@@ -69,6 +79,7 @@ written once.
 | File | What it does |
 |---|---|
 | `storm.js` | The Fart Storm: how the safe circle shrinks (host) and how it looks (everyone) |
+| `modes.js` | King of the Hill and Capture the Bean: the zone and the bean (host), drawing them, the HUD line and arrow, and which mode and teams to play |
 | `host-skills.js` | What each animal skill does in multiplayer (the host decides) |
 | `host.js` | The match referee. Runs only in the hosting player's browser and decides hits, kills and points |
 | `net.js` | Connections between players, matchmaking, room codes, and taking over when a host leaves |

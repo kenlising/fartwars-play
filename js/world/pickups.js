@@ -8,7 +8,13 @@ function drawPickups() {
   const t = performance.now() / 1000;
   for (const p of pickups) {
     if (p.t < 3 && (p.t * 6 | 0) % 2) continue; // flashes when about to vanish
-    if (p.type === 'gun') { // the gun itself, floating over a glow in its colour
+    if (p.type === 'power') { // a power-up: its picture over a glow in its colour
+      const P = POWERUPS[p.power];
+      glow(p.x, p.y, 34, P.color);
+      groundShadow(p.x, p.y + 16, 13, 4);
+      textStyle(28, '#fff', { align: 'center', base: 'middle' });
+      ctx.fillText(P.icon, p.x, p.y - 2 + Math.sin(t * 3 + p.x) * 3);
+    } else if (p.type === 'gun') { // the gun itself, floating over a glow in its colour
       glow(p.x, p.y, 34, GUNS[p.gun].color);
       groundShadow(p.x, p.y + 14, 14, 4);
       drawGunIcon(p.gun, p.x, p.y - 2 + Math.sin(t * 3 + p.x) * 3, 54, -0.3);
@@ -19,6 +25,17 @@ function drawPickups() {
     }
   }
 }
+
+// Around a player with power-ups (bits: 1 Speed Boots, 2 Double Damage, 4 Shield Bubble):
+// blue speed streaks, a red glow, a purple bubble.
+function drawPowerAura(bits, x, y) {
+  if (!bits) return;
+  const t = performance.now() / 1000, R = PLAYER.radius;
+  if (bits & 4) { circle(x, y, R + 9, 'rgba(179, 136, 255, 0.22)'); ring(x, y, R + 9, `rgba(179, 136, 255, ${0.6 + 0.3 * Math.sin(t * 5)})`, 2.5); }
+  if (bits & 2) ring(x, y, R + 4, `rgba(255, 112, 67, ${0.55 + 0.35 * Math.sin(t * 10)})`, 3);
+  if (bits & 1) { ctx.strokeStyle = 'rgba(79, 195, 247, 0.7)'; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = t * 6 + i * 2.1; ctx.beginPath(); ctx.arc(x, y, R + 13, a, a + 0.6); ctx.stroke(); } }
+}
+const powerBits = pw => (pw.speed > 0 ? 1 : 0) | (pw.damage > 0 ? 2 : 0) | (pw.shield > 0 ? 4 : 0);
 
 // A heart centred on (x, y), `s` from the middle to each side.
 function drawHeart(x, y, s) {

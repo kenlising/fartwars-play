@@ -17,7 +17,9 @@
 //
 // This file has no drawing or networking in it. createHost(out, opts) takes one
 // function, out(toId, message), where toId null means "send to everyone", and
-// opts { quick: boolean (quick play starts by itself), lobbySeconds: its countdown (3D Brawl: shorter) }.
+// opts { quick: boolean (quick play starts by itself), lobbySeconds: its countdown (3D Brawl: shorter),
+//        rules: { mode, teams } (MODES, TEAM_SIZES in config.js; the host can change them in the lobby),
+//        fill(n): called as a match starts, with how many bots are needed to fill the teams }.
 // The gas clouds part of an event: puffs (as addClouds returns them) and how they hurt.
 const cloudEvent = (puffs, cfg) => ({ puffs, dur: cfg.duration, dps: cfg.dps });
 
@@ -32,7 +34,9 @@ function createHost(out, opts = {}) {
     match: 0, phase: 'lobby', time: M.matchSeconds, endT: 0, lobbyT: null,
     nextId: 1, foodT: 0, gunT: 0, snapT: 0,
     storm: null, // the Fart Storm while a match is on (storm.js)
-    map: 0, obstacles: [], // the map and its obstacles (world/maps.js), with each barrel's health
+    map: 0, obstacles: [], // the map and its obstacles (world/maps.js), with each barrel's and crate's health
+    rules: { mode: MODES[(opts.rules || {}).mode] ? opts.rules.mode : 'royale', teams: TEAM_SIZES.includes((opts.rules || {}).teams) ? opts.rules.teams : 0 },
+    powers: [], powerT: POWERUP_DROPS.every, // power-ups lying on the map
     events: [],
   };
 
@@ -41,38 +45,48 @@ function createHost(out, opts = {}) {
   // animal skills (js/mp/host-skills.js); damage and addClouds are defined below
   const skills = createHostSkills({ S, emit, WW, WH, damage: (...a) => damage(...a), addClouds: (...a) => addClouds(...a) });
   const cleanName = name => cleanPlayerName(name) || 'Farter'; // the same cleaning as mp/names.js
+  const objective = createObjective(S, emit, WW, WH); // King of the Hill's zone, or the bean (modes.js)
+  const foes = (a, b) => !S.rules.teams || a.team !== b.team; // (no friendly fire in teams)
 
   function freeColor() {
     const used = new Set([...S.players.values()].map(p => p.color));
     return COLORS.find(c => !used.has(c)) || COLORS[S.players.size % COLORS.length];
   }
 
-  // Pick the spot (out of a few random tries, inside the storm's circle) furthest from everyone else.
-  function spawnPoint() {
+  // Pick the spot (out of a few random tries, inside the storm's circle) furthest from everyone else
+  // (in teams: on your team's side of the map, furthest from the other team).
+  function spawnPoint(me) {
     let best = null, bestD = -1;
+    const teamSide = S.rules.teams && me && me.team >= 0;
     for (let i = 0; i < 12; i++) {
-      const { x, y } = safeSpot(S.storm, WW, WH, 80, S.obstacles);
+      let { x, y } = safeSpot(S.storm, WW, WH, 80, S.obstacles);
+      if (teamSide && (x < WW / 2) !== (me.team === 0)) x = WW - x; // (mirrored onto your side)
+      if (obstacleAt(x, y, S.obstacles, PLAYER.radius + 14)) continue;
       let d = Infinity;
-      for (const p of S.players.values()) if (p.alive) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
+      for (const p of S.players.values()) if (p.alive && p !== me && (!teamSide || foes(p, me))) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
       if (d > bestD) { bestD = d; best = { x, y }; }
     }
-    return best;
+    return best || safeSpot(S.storm, WW, WH, 80, S.obstacles);
   }
 
   function respawn(p) {
-    const s = spawnPoint();
+    const s = spawnPoint(p);
     Object.assign(p, newLoadout(), {
       x: s.x, y: s.y, tx: s.x, ty: s.y, alive: true, cd: 0.3,
       protect: M.spawnProtection, respawnT: 0, fx: newFx(),
+      pw: { speed: 0, damage: 0, shield: 0, shieldT: 0 }, // power-ups (none after a respawn)
     });
     p.damagers.clear();
     p.spawnSeq++;
   }
 
-  function addPlayer(id, name, animal) {
+  // bot: a computer player (brawl/bots.js). Bots' ids start with '~', which the matchmaking
+  // service never gives a real player, so nobody can pose as one.
+  function addPlayer(id, name, animal, bot = false) {
     if (S.players.has(id)) return S.players.get(id);
+    const color = freeColor();
     const p = {
-      id, name: cleanName(name), color: freeColor(), animal: cleanAnimal(animal),
+      id, name: cleanName(name), color, ownColor: color, animal: cleanAnimal(animal), bot: !!bot, team: -1,
       aim: 0, fire: false, score: 0, kills: 0, deaths: 0,
       damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
       skillSeq: 0, skillCd: 0, fx: newFx(), // animal skill (see host-skills.js)
@@ -108,9 +122,18 @@ function createHost(out, opts = {}) {
     return true;
   }
 
+  // The host's game settings (a private room's lobby buttons, or 3D Brawl): only between matches.
+  function setRules(r) {
+    if (S.phase === 'play' || !r) return false;
+    if (MODES[r.mode]) S.rules.mode = r.mode;
+    if (TEAM_SIZES.includes(r.teams)) S.rules.teams = r.teams;
+    return true;
+  }
+
   // The host's Start button (private rooms), or the countdown (quick play).
   function startMatch() {
-    if (S.phase !== 'lobby' || S.players.size < M.minPlayersToStart) return false;
+    // (teams with bots filling the gaps can start with just the host)
+    if (S.phase !== 'lobby' || (S.players.size < M.minPlayersToStart && !(S.rules.teams && opts.fill))) return false;
     newMatch();
     return true;
   }
@@ -131,6 +154,7 @@ function createHost(out, opts = {}) {
     }
     // sk counts the player's skill presses; a higher number means a new press.
     // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
+    p.air = !!d.air; // flying off a jump pad (world/maps.js): others see them in the air
     p.leapTo = typeof d.lx === 'number' && typeof d.ly === 'number' && isFinite(d.lx) && isFinite(d.ly) ? { x: d.lx, y: d.ly } : null;
     const sk = num(d.sk, p.skillSeq);
     if (Number.isInteger(sk) && sk > p.skillSeq) { p.skillSeq = sk; skills.useSkill(p); }
@@ -140,7 +164,14 @@ function createHost(out, opts = {}) {
 
   function damage(v, amount, attackerId) {
     if (!v.alive || v.protect > 0 || S.phase !== 'play' || v.id === attackerId) return;
+    const attacker = S.players.get(attackerId);
+    if (attacker && !foes(attacker, v)) return; // (teammates can't hurt each other)
+    if (attacker && attacker.pw && attacker.pw.damage > 0) amount *= POWERUPS[1].mult; // Double Damage
     amount = skills.adjustDamage(v, amount); // Frog in the air, Bear napping, Cat's Nine Lives
+    if (amount > 0 && v.pw && v.pw.shield > 0) { // the Shield Bubble soaks it up first
+      const soak = Math.min(v.pw.shield, amount);
+      v.pw.shield -= soak; amount -= soak;
+    }
     if (amount <= 0) return;
     v.hp -= amount;
     v.calm = 0; // (no healing for a while: see regen)
@@ -157,7 +188,10 @@ function createHost(out, opts = {}) {
     const assists = [...v.damagers].filter(id => id !== killerId && S.players.has(id));
     for (const id of assists) S.players.get(id).score += M.assistPoints;
     v.damagers.clear();
-    emit({ k: 'kill', killer: killerId, victim: v.id, assists, x: r1(v.x), y: r1(v.y) });
+    objective.onKill(v); // (drops the bean)
+    // for the kill cam: where the killer was, with which gun, and how much health they had left
+    const cam = killer ? { kx: r1(killer.x), ky: r1(killer.y), kg: killer.gun, kh: Math.max(0, Math.round(killer.hp)) } : {};
+    emit({ k: 'kill', killer: killerId, victim: v.id, assists, x: r1(v.x), y: r1(v.y), ...cam });
   }
 
   // Gas puffs that hurt everyone but their owner. Returns them ready to send.
@@ -200,25 +234,34 @@ function createHost(out, opts = {}) {
     const c = cloud || { duration: 0, dps: 0 };
     emit({ k: 'boom', b: bulletId, x: r1(x), y: r1(y), r: rocket.blastRadius,
            ...cloudEvent(cloud ? addClouds(blobPuffs(x, y, c), c, owner) : [], c) });
-    for (const o of S.obstacles) if (o.hp && !o.down && Math.hypot(o.x - x, o.y - y) < rocket.blastRadius + o.r) hurtBarrel(o, 999, owner);
+    // barrels and crates caught in it: barrels go off too (a chain reaction), crates take a beating
+    for (const o of S.obstacles) {
+      if (!o.hp || o.down) continue;
+      const d = Math.hypot(o.x - x, o.y - y), size = o.r || Math.max(o.w, o.h) / 2;
+      if (d < rocket.blastRadius + size) hurtObstacle(o, o.kind === 'barrel' ? 999 : blastDamage(rocket, Math.max(0, d - size)), owner);
+    }
   }
 
-  // Gas barrels (world/maps.js): blow up when their health runs out; the shooter gets the credit.
-  function hurtBarrel(o, dmg, owner) {
-    if (!o.hp || o.down) return; // (only barrels can be hurt)
+  // Barrels and crates (world/maps.js) take damage: at 0 a barrel blows up (the shooter gets the
+  // credit) and a crate breaks.
+  function hurtObstacle(o, dmg, owner) {
+    if (!o.hp || o.down) return; // (only barrels and crates can be hurt)
+    const attacker = S.players.get(owner);
+    if (attacker && attacker.pw && attacker.pw.damage > 0) dmg *= POWERUPS[1].mult;
     o.hp -= dmg;
     if (o.hp > 0) return;
     o.down = true;
-    o.back = BARREL.respawn;
-    blast(o.x, o.y, BARREL, BARREL.cloud, owner, -1);
+    o.back = comeBackAfter(o);
+    if (o.kind === 'barrel') blast(o.x, o.y, BARREL, BARREL.cloud, owner, -1);
+    else emit({ k: 'break', x: r1(o.x), y: r1(o.y), o: S.obstacles.indexOf(o) });
   }
 
   // ...and come back a while later, once nobody is standing where they go.
-  function updateBarrels(dt) {
+  function updateObstacles(dt) {
     for (const o of S.obstacles) {
       if (!o.down || (o.back -= dt) > 0) continue;
-      if ([...S.players.values()].every(p => !p.alive || Math.hypot(p.x - o.x, p.y - o.y) > o.r + PLAYER.radius + 6)) {
-        o.down = false; o.hp = BARREL.hp;
+      if ([...S.players.values()].every(p => !p.alive || obstacleAt(p.x, p.y, [{ ...o, down: false }], PLAYER.radius + 6) === null)) {
+        o.down = false; o.hp = breakHp(o.kind);
       }
     }
   }
@@ -243,7 +286,7 @@ function createHost(out, opts = {}) {
       // cover stops shots: rockets burst against it, other shots hurt barrels
       const wall = b.life > 0 && !b.done && obstacleAt(b.x, b.y, S.obstacles);
       if (wall) {
-        if (isRocket) { explode(b); b.done = true; } else hurtBarrel(wall, GUNS[b.gun].dmg, b.owner);
+        if (isRocket) { explode(b); b.done = true; } else hurtObstacle(wall, GUNS[b.gun].dmg, b.owner);
         b.life = 0;
       }
       const outside = outsideArena(b.x, b.y, WW, WH);
@@ -258,7 +301,7 @@ function createHost(out, opts = {}) {
     for (const c of S.clouds) c.life -= dt;
     S.clouds = S.clouds.filter(c => c.life > 0);
     for (const v of S.players.values()) {
-      const c = v.alive && strongestCloud(v.x, v.y, PLAYER.radius, S.clouds, c => c.owner === v.id);
+      const c = v.alive && strongestCloud(v.x, v.y, PLAYER.radius, S.clouds, c => c.owner === v.id || (S.players.has(c.owner) && !foes(S.players.get(c.owner), v)));
       if (c) damage(v, c.dps * dt, c.owner);
     }
   }
@@ -306,6 +349,35 @@ function createHost(out, opts = {}) {
     }
     S.foods = S.foods.filter(f => !f.gone);
     S.guns = S.guns.filter(g => !g.gone);
+
+    // power-ups: one now and then (only during a match), to fight over
+    if (S.phase === 'play' && (S.powerT -= dt) <= 0) {
+      S.powerT = POWERUP_DROPS.every;
+      if (S.powers.length < POWERUP_DROPS.max) S.powers.push({ ...randomSpot(), t: Math.random() * POWERUPS.length | 0 });
+    }
+    for (const pu of S.powers) {
+      const p = [...S.players.values()].find(q => q.alive && Math.hypot(q.x - pu.x, q.y - pu.y) < PLAYER.radius + 18);
+      if (!p) continue;
+      pu.gone = true;
+      const P = POWERUPS[pu.t];
+      if (P.id === 'shield') { p.pw.shield = P.amount; p.pw.shieldT = P.dur; } else p.pw[P.id] = P.dur;
+      emit({ k: 'power', p: p.id, t: pu.t, x: r1(pu.x), y: r1(pu.y) });
+    }
+    S.powers = S.powers.filter(pu => !pu.gone);
+  }
+
+  // ---------- teams ----------
+
+  // Shares everyone between the two teams: people first (shuffled), then bots, evening them up.
+  function assignTeams() {
+    const list = [...S.players.values()];
+    if (!S.rules.teams) { for (const p of list) { p.team = -1; p.color = p.ownColor; } return; }
+    const count = [0, 0];
+    const people = list.filter(p => !p.bot).sort(() => Math.random() - 0.5), bots = list.filter(p => p.bot);
+    for (const p of [...people, ...bots]) {
+      const t = count[0] <= count[1] ? 0 : 1;
+      p.team = t; p.color = TEAMS[t].color; count[t]++;
+    }
   }
 
   // ---------- match flow ----------
@@ -314,11 +386,17 @@ function createHost(out, opts = {}) {
     S.match++;
     S.phase = 'play';
     S.time = M.matchSeconds;
-    S.bullets = []; S.clouds = []; S.foods = []; S.guns = [];
-    S.storm = newStorm(WW, WH);
+    S.bullets = []; S.clouds = []; S.foods = []; S.guns = []; S.powers = []; S.powerT = POWERUP_DROPS.every;
+    S.storm = MODES[S.rules.mode].storm ? newStorm(WW, WH) : null; // (the Fart Storm is Battle Royale's)
     setMap(S.match > 1 ? pickMapIndex(S.map) : S.map); // a new map each match if Random (the first keeps the lobby's); barrels all back
+    if (opts.fill) { // bots fill the teams' empty places (or, in 3D Brawl, make up the numbers)
+      const people = [...S.players.values()].filter(p => !p.bot).length;
+      opts.fill(S.rules.teams ? Math.max(0, S.rules.teams * 2 - people) : 0);
+    }
+    assignTeams();
     for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; respawn(p); }
-    emit({ k: 'start', m: S.match, map: S.map });
+    objective.reset();
+    emit({ k: 'start', m: S.match, map: S.map, mode: MODE_ORDER.indexOf(S.rules.mode), teams: S.rules.teams });
   }
 
   function snapshot() {
@@ -333,13 +411,17 @@ function createHost(out, opts = {}) {
         x: r1(p.x), y: r1(p.y), a: Math.round(p.aim * 100) / 100,
         hp: Math.max(0, Math.round(p.hp)), gas: Math.round(p.gas), g: p.gun,
         o: p.owned.map(Number), al: p.alive ? 1 : 0, rt: r1(p.respawnT), pr: p.protect > 0 ? 1 : 0,
-        s: p.score, k: p.kills, d: p.deaths, sq: p.spawnSeq,
-        fx: skills.bits(p), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
+        s: Math.round(p.score * 10) / 10, k: p.kills, d: p.deaths, sq: p.spawnSeq,
+        fx: skills.bits(p) | (p.air ? FX_BITS.leap : 0), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
+        tm: p.team, // team (-1: none)
+        pw: (p.pw.speed > 0 ? 1 : 0) | (p.pw.damage > 0 ? 2 : 0) | (p.pw.shield > 0 ? 4 : 0), sh: Math.round(p.pw.shield), // power-ups
       })),
       fd: S.foods.map(f => [r1(f.x), r1(f.y), f.type]),
       gn: S.guns.map(g => [r1(g.x), r1(g.y), g.g]),
       st: S.storm ? [r1(S.storm.x), r1(S.storm.y), r1(S.storm.r)] : null,
-      mp: S.map, od: S.obstacles.flatMap((o, i) => (o.down ? [i] : [])), // the map, and which barrels are blown up
+      mp: S.map, od: S.obstacles.flatMap((o, i) => (o.down ? [i] : [])), // the map, and which barrels/crates are down
+      ru: [MODE_ORDER.indexOf(S.rules.mode), S.rules.teams], ob: objective.snap(), // the game mode and its zone or bean
+      pu: S.powers.map(pu => [r1(pu.x), r1(pu.y), pu.t]),
     };
   }
 
@@ -365,6 +447,9 @@ function createHost(out, opts = {}) {
       // out of the fight for a few seconds: health slowly comes back
       p.calm = (p.calm || 0) + dt;
       if (p.alive && p.calm > PLAYER.regenDelay) p.hp = Math.min(PLAYER.maxHp, p.hp + PLAYER.regenRate * dt);
+      // power-ups wearing off
+      p.pw.speed -= dt; p.pw.damage -= dt;
+      if ((p.pw.shieldT -= dt) <= 0) p.pw.shield = 0;
       if (!p.alive) {
         p.respawnT -= dt;
         if (p.respawnT <= 0) respawn(p);
@@ -373,7 +458,8 @@ function createHost(out, opts = {}) {
       }
     }
     skills.update(dt);
-    updateBarrels(dt);
+    updateObstacles(dt);
+    objective.update(dt);
     updateBullets(dt);
     updateClouds(dt);
     stormDamage(dt);
@@ -385,7 +471,9 @@ function createHost(out, opts = {}) {
   }
 
   return {
-    addPlayer, removePlayer, input, tick, rename, setAnimal, startMatch,
+    addPlayer, removePlayer, input, tick, rename, setAnimal, startMatch, setRules,
+    carrying: id => objective.carrying(S.players.get(id) || {}),
+    objective: () => objective.state, // (for bots: the zone or the bean, mp/modes.js)
     count: () => S.players.size,
     has: id => S.players.has(id),
     state: S, // for tests

@@ -4,6 +4,7 @@
 // (host.input), so the host's rules treat bots and people exactly the same.
 //
 // createBots(host, count, level) adds the bots to the match and returns
+//   setCount(n)  adds or removes bots to have n (filling teams' empty places)
 //   think(dt)    every host tick, before host.tick: each bot decides what to do and sends it
 //   hear(events) the host's events (a charging Cow's push moves a bot, as it would a player)
 //
@@ -30,11 +31,19 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
   // different names, and animals other than yours where possible
   const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
   const animals = ANIMALS.map((a, i) => i).filter(i => i !== myAnimal).sort(() => Math.random() - 0.5);
-  for (let i = 0; i < count; i++) {
-    const id = 'bot' + (i + 1);
-    host.addPlayer(id, names[i % names.length], animals[i % animals.length]);
+  let made = 0;
+  // (ids start with '~', which real players' ids never do: see host.js addPlayer)
+  function addBot() {
+    const i = made++, id = '~bot' + made;
+    host.addPlayer(id, names[i % names.length], animals[i % animals.length], true);
     bots.push({ id, x: 0, y: 0, sq: -1, aim: 0, fx: newFx(), skillSeq: 0, target: null, seeT: 0,
                 strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 1, err: 0, errT: 0, burstT: 0, gunT: 0, wander: null, wanderT: 0 });
+  }
+  for (let i = 0; i < count; i++) addBot();
+
+  function setCount(n) {
+    while (bots.length < n) addBot();
+    while (bots.length > n) host.removePlayer(bots.pop().id);
   }
 
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -48,13 +57,16 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
   // sticking with its current target unless someone is a lot closer.
   // At most level.onYou bots go after you at once: the rest look elsewhere unless you're
   // much closer than anyone else (being mobbed by everyone is no fun).
-  function pickTarget(b) {
+  // In teams it never picks a teammate; it goes hardest for whoever has the giant bean.
+  function pickTarget(b, me, ob) {
     let best = null, bestD = level.sight;
     const onYou = bots.filter(q => q !== b && q.target === 'host').length;
     for (const o of S.players.values()) {
       if (o.id === b.id || !o.alive || o.protect > 0 || o.fx.sneak > 0) continue;
+      if (S.rules.teams && o.team === me.team) continue;
       const crowded = o.id === 'host' && b.target !== 'host' && onYou >= level.onYou;
-      const d = dist(b, o) * (o.id === b.target ? 0.75 : 1) * (crowded ? 2.5 : 1);
+      const carrier = ob && ob.kind === 'bean' && ob.carrier === o.id;
+      const d = dist(b, o) * (o.id === b.target ? 0.75 : 1) * (crowded ? 2.5 : 1) * (carrier ? 0.5 : 1);
       if (d < bestD) { best = o; bestD = d; }
     }
     if (!best || best.id !== b.target) b.seeT = 0; // a new target: it takes a moment to react
@@ -108,7 +120,9 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     if (!p.alive) return send();
 
     const playing = S.phase === 'play';
-    const foe = playing ? pickTarget(b) : null;
+    const ob = host.objective ? host.objective() : null; // the zone or bean (mp/modes.js)
+    const carrying = !!ob && ob.kind === 'bean' && ob.carrier === b.id;
+    const foe = playing ? pickTarget(b, p, ob) : null;
     const d = foe ? dist(b, foe) : Infinity;
     b.seeT += dt;
 
@@ -125,13 +139,26 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     if (p.gas < 35) { const f = nearest(b, S.foods); if (f) toward(f.x, f.y, 2); }
     const g = nearest(b, S.guns, o => !p.owned[o.g] && dist(b, o) < 500);
     if (g && playing) toward(g.x, g.y, 1.6);
+    const pu = nearest(b, S.powers, o => dist(b, o) < 450); // power-ups are worth a detour
+    if (pu && playing) toward(pu.x, pu.y, 1.7);
+    // the game mode's objective (mp/modes.js)
+    if (ob && playing) {
+      if (ob.kind === 'hill') { if (dist(b, ob) > ob.r * 0.6) toward(ob.x, ob.y, 2.2); } // into the zone
+      else if (carrying) { const pad = ob.pads.find(q => q.team < 0 || q.team === p.team); if (pad) toward(pad.x, pad.y, 3.2); } // run it home
+      else if (!ob.carrier) toward(ob.x, ob.y, 2.2); // go get the bean
+      else {
+        const c = S.players.get(ob.carrier);
+        if (c && S.rules.teams && c.team === p.team) { if (dist(b, c) > 120) toward(c.x, c.y, 1.2); } // escort a teammate
+        else if (c) toward(c.x, c.y, 2); // hunt the carrier
+      }
+    }
     // can it shoot them, or is cover in the way? (world/maps.js)
     const clear = !foe || lineClear(b.x, b.y, foe.x, foe.y, S.obstacles);
     // hurt: duck behind cover while resting between bursts, and heal up there (health comes back out of a fight)
     const hurt = p.hp < PLAYER.maxHp * 0.6;
     const cover = foe && hurt && b.burstT >= 1 && coverSpot(b.x, b.y, foe.x, foe.y, 240, S.obstacles);
-    if (cover) toward(cover.x, cover.y, 1.8);
-    else if (foe) {
+    if (cover && !carrying) toward(cover.x, cover.y, 1.8);
+    else if (foe && !carrying) { // (carrying the bean: just run for the pad, shooting on the way)
       const best = BOT_RANGE[p.gun].best, retreat = p.hp < 30 && p.fx.sneak > 0;
       // behind cover: close in and go round it to get a clear shot
       const radial = retreat ? -1.5 : !clear ? 1 : d > best + 40 ? 1.2 : d < best - 40 ? -1 : 0;
@@ -157,11 +184,12 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
 
     // ---------- moving (a skill move takes over, as it does for players) ----------
     const sk = skillOf(p.animal);
-    const speed = PLAYER.speed * level.speed;
+    const speed = PLAYER.speed * level.speed * (p.pw && p.pw.speed > 0 ? POWERUPS[0].mult : 1) * (carrying ? MODES.bean.carrySpeed : 1);
     if (b.fx.dash) { dashStep(b.fx.dash, b, sk, dt, WW, WH, null); if (b.fx.dash.t <= 0) b.fx.dash = null; }
     else if (b.fx.leap) { leapStep(b.fx.leap, b, dt); if (b.fx.leap.t <= 0) b.fx.leap = null; }
     else if (!(b.fx.hib > 0)) {
       moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
+      if (!tryPads(b, b.fx)) tryTunnels(b, dt); // (jump pads and tunnels: world/maps.js)
       const want = Math.hypot(gx, gy) * speed * dt;
       if (want > 1 && Math.hypot(b.x - bx, b.y - by) < want * 0.3 && !(b.detourT > 0)) { b.detourT = 0.8; b.detour = b.strafe; } // (the way it was circling)
     }
@@ -189,6 +217,7 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
 
     const extra = { aim: Math.round(b.aim * 100) / 100, fire, gun, tx: Math.round(tx), ty: Math.round(ty) };
     if (b.fx.leap) { extra.lx = Math.round(b.fx.leap.x1); extra.ly = Math.round(b.fx.leap.y1); } // where it'll land
+    if (b.fx.leap && b.fx.leap.pad) extra.air = 1; // (flying off a jump pad)
     if (!foe && sk && sk.kind !== 'leap') useSkill(b, p, sk, null, Infinity); // (Dog's fetch, Bear's nap...)
     send(extra);
   }
@@ -214,5 +243,5 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     }
   }
 
-  return { think, hear, bots, level };
+  return { think, hear, setCount, bots, level };
 }

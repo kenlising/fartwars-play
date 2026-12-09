@@ -26,13 +26,28 @@ function checkSnapshot(s) {
       o: GUNS.map((g, i) => i === 0 || !!(Array.isArray(p.o) && p.o[i])),
       al: p.al ? 1 : 0, rt: chk.num(p.rt, 0, 60), pr: p.pr ? 1 : 0, fx: chk.int(p.fx, 0, 63), sc: chk.num(p.sc, 0, 600),
       s: chk.num(p.s, 0, 1e6), k: chk.int(p.k, 0, 1e6), d: chk.int(p.d, 0, 1e6), sq: chk.int(p.sq, 0, 1e9),
+      tm: chk.int(p.tm, -1, TEAMS.length - 1, -1), pw: chk.int(p.pw, 0, 7), sh: chk.num(p.sh, 0, 500), // team, power-ups
     })),
     fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),
     gn: chk.list(s.gn, 20).filter(Array.isArray).map(g => [WX(g[0]), WY(g[1]), chk.int(g[2], 1, GUNS.length - 1, 1)]),
     st: Array.isArray(s.st) ? [WX(s.st[0]), WY(s.st[1]), chk.num(s.st[2], 0, 5000)] : null, // the storm's safe circle
     mp: chk.int(s.mp, 0, MAPS.length - 1), // the map (world/maps.js), and which of its barrels are blown up
     od: chk.list(s.od, 64).filter(i => Number.isInteger(i) && i >= 0 && i < 64),
+    ru: Array.isArray(s.ru) ? [chk.int(s.ru[0], 0, MODE_ORDER.length - 1), TEAM_SIZES.includes(s.ru[1]) ? s.ru[1] : 0] : [0, 0], // mode, team size
+    ob: checkObjective(s.ob), // the zone or the bean (mp/modes.js)
+    pu: chk.list(s.pu, 10).filter(Array.isArray).map(p => [WX(p[0]), WY(p[1]), chk.int(p[2], 0, POWERUPS.length - 1)]),
   };
+}
+
+// King of the Hill's zone ['h', x, y, r, holder] or the bean ['b', x, y, carrier, pads], or null.
+function checkObjective(ob) {
+  if (!Array.isArray(ob)) return null;
+  if (ob[0] === 'h') return ['h', WX(ob[1]), WY(ob[2]), chk.num(ob[3], 20, 600, 150), chk.id(ob[4])];
+  if (ob[0] === 'b') {
+    const pads = chk.list(ob[4], 4).filter(Array.isArray).map(p => [WX(p[0]), WY(p[1]), chk.int(p[2], -1, TEAMS.length - 1, -1)]);
+    return ['b', WX(ob[1]), WY(ob[2]), chk.id(ob[3]), pads];
+  }
+  return null;
 }
 
 // Gas puffs [[x, y, r], ...] as [{ x, y, r }].

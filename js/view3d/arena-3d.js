@@ -114,6 +114,21 @@ function buildArena(scene, ww, wh, mapIndex = 0) {
     scatter(root, sphereGeo(6), mat('#ffffff'), flowers.filter((f, i) => i % 3 === 2));
   }
 
+  // jump pads (a springy disc with an arrow the way it flings you) and secret tunnel holes
+  for (const p of mapPads(mapIndex, ww, wh)) {
+    part(root, cylGeo(1, 20), mat('#2f4a6b'), p.x, 2, p.y, PADS.radius, 4, PADS.radius);
+    part(root, cylGeo(1, 20), mat('#7fd0e0', { emissive: '#1d5a66' }), p.x, 4.5, p.y, PADS.radius * 0.75, 1.5, PADS.radius * 0.75);
+    const turn = new THREE.Group(); // (pointing along +x, then turned the way the pad flings you)
+    turn.position.set(p.x, 6, p.y);
+    turn.rotation.y = yaw(Math.atan2(p.ty - p.y, p.tx - p.x));
+    root.add(turn);
+    part(turn, coneGeo(3), mat('#e0f7ff', { emissive: '#3a6a77' }), 0, 0, 0, 3, 18, 9).rotation.z = -Math.PI / 2; // (flat and wide)
+  }
+  for (const tn of mapTunnels(mapIndex, ww, wh)) for (const h of [tn.a, tn.b]) {
+    const hole = part(root, discGeo(), mat('#0b0806'), h.x, 0.9, h.y, TUNNELS.radius, TUNNELS.radius, 1); hole.rotation.x = -Math.PI / 2;
+    part(root, torusGeo(Math.PI * 2, 0.3), mat('#5a4030', { flat: true }), h.x, 1.5, h.y, TUNNELS.radius + 2, TUNNELS.radius + 2, 6).rotation.x = -Math.PI / 2;
+  }
+
   // the map's obstacles: cover to hide behind (the same spots and sizes the rules use)
   const obs = mapObstacles(mapIndex, ww, wh).map(o => { const m = buildObstacle(o); root.add(m); return m; });
 
@@ -174,12 +189,18 @@ function buildObstacle(o) {
       }
       break;
   }
-  // a blown-up barrel leaves a scorch mark
+  // a blown-up barrel leaves a scorch mark; a smashed crate, a few planks
   if (k.boom) { const s = part(g, discGeo(), mat('#000000', { opacity: 0.4 }), 0, 0.8, 0, o.r * 1.5, o.r * 1.5, 1); s.rotation.x = -Math.PI / 2; g.userData.scorch = s; s.visible = false; }
+  else if (o.kind === 'crate') {
+    const d = new THREE.Group();
+    for (let i = 0; i < 6; i++) part(d, boxGeo(), main, Math.cos(i * 2.4) * o.w * 0.4, 2, Math.sin(i * 1.7) * o.h * 0.4, 26, 3, 7).rotation.y = i * 1.3;
+    g.add(d); g.userData.scorch = d; d.visible = false;
+  }
   return g;
 }
 
-// Shows which barrels are blown up: list is the obstacles in play (world/maps.js), in the same order.
+// Shows which barrels are blown up and crates smashed: list is the obstacles in play (world/maps.js),
+// in the same order.
 // fadeFor: you ({x, y}) when the camera is over your shoulder: anything tall enough to hide you
 // from the camera (between you and it) turns see-through.
 const fadedMats = new Map();
@@ -193,7 +214,7 @@ function updateObstacles3d(arena, list, fadeFor = null) {
     if (g.userData.faded === hides) return;
     g.userData.faded = hides;
     g.traverse(m => {
-      if (!m.isMesh || m === g.userData.scorch) return;
+      if (!m.isMesh || m === g.userData.scorch || m.parent === g.userData.scorch) return;
       const base = m.userData.base || (m.userData.base = m.material);
       if (hides && !fadedMats.has(base)) { const f = base.clone(); f.transparent = true; f.opacity = 0.28; f.depthWrite = false; fadedMats.set(base, f); }
       m.material = hides ? fadedMats.get(base) : base;

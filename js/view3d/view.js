@@ -182,7 +182,7 @@ const view3d = (() => {
         x: p.x, y: p.y, facing: p.facing ?? Math.PI / 2, aim: p.a || 0, gun: GUNS[p.g] ? p.g : 0,
         speed: m.speed, lift: m.lift, spin: fxSpin(p.an, own ? own.dash : null, bits), bits,
         ghost: me && sneaking, hidden: !p.al || (!me && sneaking) || (me && first), blink: !!p.pr,
-        gas: clamp((p.gas ?? PLAYER.maxGas) / PLAYER.maxGas, 0, 1), hurt: !!p.hurt, color: p.color,
+        gas: clamp((p.gas ?? PLAYER.maxGas) / PLAYER.maxGas, 0, 1), hurt: !!p.hurt, color: p.color, pw: p.pw,
       }, dt);
     }
     for (const [id, m] of models) if (!seen.has(id)) { scene.remove(m.root); models.delete(id); }
@@ -278,6 +278,52 @@ const view3d = (() => {
     hideFrom(pools.rings, rings.length);
   }
 
+  // ---------- the game mode's objective (mp/modes.js): the zone, or the bean and its pads ----------
+  let obj = null;
+  function syncObjective(ob) {
+    if (!obj) {
+      obj = { zone: part(scene, geo('zone', () => new THREE.CylinderGeometry(1, 1, 1, 64, 1, true)), mat('#ffffff', { opacity: 0.22, side: THREE.DoubleSide })),
+              zoneRing: part(scene, ringGeo(0.94), mat('#ffffff', { opacity: 0.7 })),
+              bean: new THREE.Group(), pads: [] };
+      obj.zoneRing.rotation.x = -Math.PI / 2;
+      part(obj.bean, capsuleGeo(), mat('#9a4a2a'), 0, 0, 0, 11, 7, 8).rotation.z = Math.PI / 2 - 0.4;
+      part(obj.bean, sphereGeo(8), mat('#ffffff', { opacity: 0.35 }), -4, 6, -3, 6, 2.5, 3);
+      obj.beanShadow = blobShadow(scene, 16);
+      scene.add(obj.bean);
+    }
+    const t = performance.now() / 1000;
+    const hill = ob && ob.kind === 'hill', bean = ob && ob.kind === 'bean';
+    obj.zone.visible = obj.zoneRing.visible = !!hill;
+    obj.bean.visible = obj.beanShadow.visible = !!bean;
+    if (hill) {
+      const c = holderColor(ob);
+      obj.zone.position.set(ob.x, 22, ob.y); obj.zone.scale.set(ob.r, 44, ob.r);
+      obj.zoneRing.position.set(ob.x, 1.5, ob.y); obj.zoneRing.scale.set(ob.r, ob.r, 1);
+      obj.zone.material = mat(c, { opacity: 0.22, side: THREE.DoubleSide }); obj.zoneRing.material = mat(c, { opacity: 0.7 });
+    }
+    const padList = bean ? ob.pads : [];
+    while (obj.pads.length < padList.length) {
+      const p = part(scene, ringGeo(0.55), mat('#ffffff', { opacity: 0.8 }), 0, 1.6, 0, 1, 1, 1);
+      p.rotation.x = -Math.PI / 2;
+      obj.pads.push(p);
+    }
+    obj.pads.forEach((m, i) => {
+      const p = padList[i];
+      m.visible = !!p;
+      if (!p) return;
+      const s = MODES.bean.padRadius * (1 + 0.06 * Math.sin(t * 5));
+      m.position.set(p.x, 1.6, p.y); m.scale.set(s, s, 1);
+      m.material = mat(teamColor(p.team), { opacity: 0.85 });
+    });
+    if (bean) { // the bean: bobbing on the ground, or held up high by its carrier
+      const up = ob.carrier ? 78 : 18 + Math.sin(t * 3) * 4;
+      obj.bean.position.set(ob.x, up, ob.y);
+      obj.bean.rotation.y = t * (ob.carrier ? 3 : 1);
+      obj.bean.scale.setScalar(ob.carrier ? 1 : 1.4);
+      obj.beanShadow.position.set(ob.x, 0.6, ob.y);
+    }
+  }
+
   // ---------- food, gun drops, carrots ----------
   function syncItems() {
     const t = performance.now() / 1000;
@@ -308,18 +354,21 @@ const view3d = (() => {
       return g;
     });
     pickups.forEach((p, i) => {
-      const g = drop(i), heart = p.type === 'hp', kind = heart ? 'hp' : p.gun;
+      const g = drop(i), heart = p.type === 'hp', power = p.type === 'power', kind = heart ? 'hp' : power ? 'p' + p.power : p.gun;
       g.visible = !(p.t < 3 && (p.t * 6 | 0) % 2); // flashes when about to vanish (Classic)
       g.position.set(p.x, 0, p.y);
       if (g.userData.kind !== kind) { // a different thing than this slot showed last time
         if (g.userData.model) g.remove(g.userData.model);
-        g.userData.model = heart ? buildHeart() : buildGun(p.gun);
+        if (power) { // a power-up: its picture (config.js POWERUPS)
+          g.userData.model = new THREE.Sprite(emojiMat(POWERUPS[p.power].icon));
+          g.userData.model.scale.set(22, 22, 1);
+        } else g.userData.model = heart ? buildHeart() : buildGun(p.gun);
         g.userData.model.scale.setScalar(1.5);
         g.add(g.userData.model);
         g.userData.kind = kind;
-        g.userData.glow.material = mat(heart ? '#ff4d6d' : GUNS[p.gun].color, { opacity: 0.7 });
+        g.userData.glow.material = mat(heart ? '#ff4d6d' : power ? POWERUPS[p.power].color : GUNS[p.gun].color, { opacity: 0.7 });
       }
-      g.userData.model.position.set(heart ? 0 : -18, 20 + Math.sin(t * 3 + p.x) * 4, 0);
+      g.userData.model.position.set(heart || power ? 0 : -18, 20 + Math.sin(t * 3 + p.x) * 4, 0);
       g.rotation.y = t * 1.5; // turning slowly on the spot
     });
     hideFrom(pools.guns, pickups.length);
@@ -355,6 +404,7 @@ const view3d = (() => {
     syncSparks();
     syncItems();
     updateStorm3d(arena, src.storm || null);
+    syncObjective(src.objective || null);
     updateObstacles3d(arena, obstacles, src.first ? null : src.me); // (blown-up barrels; cover in front of you fades)
     renderer.render(scene, camera);
   }

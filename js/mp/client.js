@@ -75,7 +75,7 @@ function mpStart(mode) {
   mp.mode = mode;
   releaseAll();
   clearWorld();
-  mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false;
+  mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false; mp.killCam = null;
   mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0, fx: newFx() };
   // what the HUD shows (shared/hud.js); the host sends the real numbers
   player = { ...newLoadout(), x: mp.me.x, y: mp.me.y, r: PLAYER.radius, hurt: 0, noGasCd: 0, skillCd: 0, fx: newFx() };
@@ -93,9 +93,16 @@ function mpStart(mode) {
   net.join(mode, { t: 'hello', name: playerName, an: myAnimal }, {
     status: text => { mp.statusText = text; },
     hosting: where => {
-      mp.host = createHost(hostOut, { quick: where.quick });
+      // a private room plays the host's chosen mode and teams (quick play: always Battle Royale),
+      // and bots fill any empty places in the teams (brawl/bots.js)
+      let bots = null;
+      mp.host = createHost((to, msg) => { if (bots && msg.t === 'ev') bots.hear(msg.e); hostOut(to, msg); },
+        { quick: where.quick, rules: where.quick ? null : rulesChoice(), fill: n => bots && bots.setCount(n) });
       mp.myId = 'host';
       mp.host.addPlayer('host', playerName, myAnimal);
+      bots = mp.bots = createBots(mp.host, 0, BRAWL.levels[botLevel]);
+      const tick = mp.host.tick;
+      mp.host.tick = dt => { bots.think(dt); tick(dt); };
       mp.status = 'playing';
       hostClock.start();
       if (!where.quick) mp.mode = { type: 'join', code: where.code }; // so we can come back to it
@@ -221,19 +228,31 @@ function mpUpdate(dt) {
   const px = me.x, py = me.y;
   if (me.alive && fx.dash) { dashStep(fx.dash, me, sk, dt, WW, WH, null); if (fx.dash.t <= 0) fx.dash = null; }
   else if (me.alive && fx.leap) { leapStep(fx.leap, me, dt); if (fx.leap.t <= 0) fx.leap = null; }
-  else if (me.alive && !(fx.hib > 0)) walk(me, dt, WW, WH); // (a hibernating Bear can't move)
+  else if (me.alive && !(fx.hib > 0)) {
+    // Speed Boots make you quicker, carrying the giant bean slower (config.js, mp/modes.js)
+    const meSnap = mp.snap && mp.snap.pl.find(isMe), ob = objectiveOf(mp.snap);
+    me.speedMul = (meSnap && meSnap.pw & 1 ? POWERUPS[0].mult : 1) * (ob && ob.carrier === mp.myId ? MODES.bean.carrySpeed : 1);
+    walk(me, dt, WW, WH); // (a hibernating Bear can't move)
+    // jump pads and secret tunnels (world/maps.js)
+    if (!tryPads(me, fx)) tryTunnels(me, dt);
+    if (fx.leap && fx.leap.pad) skillMoment('leap', me.x, me.y); // BOING!
+  }
   if (me.alive) updateFacing(me, px, py, dt);
   if (first) me.facing = fp.yaw; // (first person: your body faces where you look, for everyone else)
   player.x = me.x; player.y = me.y;
   if (fx.hib > 0) firing = false; // or shoot
 
-  const c = followCamera(me.x, me.y, WW, WH); // the camera follows us
+  // the camera follows us; when we've been knocked out, the kill cam follows whoever got us
+  if (mp.killCam && (mp.killCam.t -= dt) <= 0 || me.alive) mp.killCam = null;
+  const kc = mp.killCam && mp.others.get(mp.killCam.by);
+  const c = kc ? followCamera(kc.x, kc.y, WW, WH) : followCamera(me.x, me.y, WW, WH);
   mp.camX = c.x; mp.camY = c.y;
 
   // tell the host (every frame if we are the host, otherwise ~20 times a second)
   const inp = { t: 'in', x: r1(me.x), y: r1(me.y), aim: Math.round(aim * 100) / 100,
                 fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq, sk: mp.skillSeq };
   if (fx.leap) { inp.lx = Math.round(fx.leap.x1); inp.ly = Math.round(fx.leap.y1); } // where we'll land
+  if (fx.leap && fx.leap.pad) inp.air = 1; // (off a jump pad: everyone sees us fly)
   if (mp.host) mp.host.input(mp.myId, inp);
   else {
     mp.sendT -= dt;

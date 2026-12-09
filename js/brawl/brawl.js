@@ -18,11 +18,15 @@ function startBrawl() {
     if (mp.mode !== mode || state !== 'mp' || mp.status !== 'connecting') return; // left while it loaded
     let bots = null;
     // the host's messages go to us as usual (hostOut), and its events to the bots too
+    // the game mode and teams picked in the 3D menu (mp/modes.js); in teams, bots fill every other
+    // place (you and 1 or 2 bots against 2 or 3), otherwise it's you against BRAWL.bots of them
+    const rules = rulesChoice();
+    const botsFor = n => (rules.teams ? n : BRAWL.bots);
     const host = createHost((to, msg) => { if (bots && msg.t === 'ev') bots.hear(msg.e); hostOut(to, msg); },
-                            { quick: true, lobbySeconds: BRAWL.lobbySeconds });
+                            { quick: true, lobbySeconds: BRAWL.lobbySeconds, rules, fill: n => bots && bots.setCount(botsFor(n)) });
     mp.myId = 'host';
     host.addPlayer('host', playerName, myAnimal);
-    bots = createBots(host, BRAWL.bots, BRAWL.levels[botLevel]); // (difficulty: the 3D menu, view3d/play3d.js)
+    bots = createBots(host, botsFor(rules.teams * 2 - 1), BRAWL.levels[botLevel]); // (difficulty: the 3D menu, view3d/play3d.js)
     const tick = host.tick;
     host.tick = dt => { bots.think(dt); tick(dt); }; // the bots decide, then the rules run
     mp.host = host; mp.bots = bots; mp.view3d = view3d;
@@ -39,7 +43,7 @@ function startBrawl() {
 // Switching to another tab or app pauses the bots (online, the match has to keep going for
 // everyone else; here it's only you, so nothing happens while you're away).
 document.addEventListener('visibilitychange', () => {
-  if (!mp.bots || mp.status !== 'playing') return;
+  if (!(mp.mode && mp.mode.type === 'bots') || mp.status !== 'playing') return; // (only 3D Brawl: an online match must keep going)
   if (document.hidden) hostClock.stop();
   else hostClock.start();
 });

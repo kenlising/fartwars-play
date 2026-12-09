@@ -79,14 +79,17 @@ function lobbyLayout() {
   const w = Math.min(380, W - 32), x = W / 2 - w / 2;
   const y = touchMode ? 135 : 90;
   const listH = s.pl.length * 22;
-  const btnY = y + 74 + listH + 8;
+  const btnY = y + 90 + listH + 8;
   const room = net.where && !net.where.quick;
   const half = (w - 30) / 2;
-  const inviteY = btnY + 50, startY = inviteY + (room ? 50 : 0);
   const showStart = room && mp.host;
+  const rulesY = btnY + 50, inviteY = rulesY + (showStart ? 50 : 0), startY = inviteY + (room ? 50 : 0);
   return {
     panel: { x, y, w, h: (showStart ? startY + 54 : startY + 8) - y },
-    listY: y + 74,
+    // the host picks the game mode and teams (mp/modes.js)
+    mode: showStart ? { x: x + 10, y: rulesY, w: half, h: 40 } : null,
+    teams: showStart ? { x: x + 20 + half, y: rulesY, w: half, h: 40 } : null,
+    listY: y + 90,
     look: { x: x + 10, y: btnY, w: half, h: 40 },
     name: { x: x + 20 + half, y: btnY, w: half, h: 40 },
     invite: room ? { x: x + 10, y: inviteY, w: w - 20, h: 40 } : null,
@@ -97,7 +100,7 @@ function lobbyLayout() {
 function drawLobby() {
   const s = mp.snap, L = lobbyLayout(), P = L.panel;
   const room = net.where && !net.where.quick;
-  const enough = s.pl.length >= MULTIPLAYER.minPlayersToStart;
+  const enough = s.pl.length >= MULTIPLAYER.minPlayersToStart || s.ru[1] > 0; // (teams: bots fill the gaps)
   drawFrame(P, { fill: '#000c', stroke: '#c9b04a', width: 2 });
   textStyle(22, '#fff', { bold: true, align: 'center' });
   ctx.fillText(placeName(), W / 2, P.y + 12, P.w - 20);
@@ -107,6 +110,9 @@ function drawLobby() {
                           : 'Waiting for the host to start…';
   else sub = s.lt >= 0 ? `Match starts in ${Math.ceil(s.lt)}…` : `Waiting for ${MULTIPLAYER.minPlayersToStart}+ players…`;
   ctx.fillText(sub, W / 2, P.y + 44, P.w - 20);
+  // what's being played next (the host's choice)
+  textStyle(12, '#9fd8e6', { align: 'center' });
+  ctx.fillText(`${MODES[MODE_ORDER[s.ru[0]]].name}${s.ru[1] ? ` · Teams ${s.ru[1]}v${s.ru[1]} (bots fill gaps)` : ''} · ${MODES[MODE_ORDER[s.ru[0]]].desc}`, W / 2, P.y + 62, P.w - 20);
 
   // players
   s.pl.forEach((p, i) => {
@@ -124,6 +130,8 @@ function drawLobby() {
 
   drawButton(L.look, `🐾 ${ANIMALS[myAnimal].name}: change`, '#d4dc5a');
   drawButton(L.name, '✏️ Change name', '#d4dc5a');
+  if (L.mode) drawButton(L.mode, modeLabel(MODE_ORDER[s.ru[0]]), '#7fd0e0');
+  if (L.teams) drawButton(L.teams, teamsLabel(s.ru[1]), '#7fd0e0');
   if (L.invite) drawButton(L.invite, '🔗 Copy invite link', '#9be06a');
   if (L.start) drawButton(L.start, enough ? '▶ Start match' : `Need ${MULTIPLAYER.minPlayersToStart}+ players to start`, '#c9b04a', { enabled: enough });
 }
@@ -139,6 +147,8 @@ function mpTap(x, y) {
     if (inside(x, y, L.name)) { changeNameInLobby(); return true; }
     if (inside(x, y, L.look)) { changeAnimalInLobby(); return true; }
     if (L.invite && inside(x, y, L.invite)) { copyInvite(net.where.code); return true; }
+    if (L.mode && inside(x, y, L.mode)) { cycleMode(); mp.host.setRules(rulesChoice()); return true; }
+    if (L.teams && inside(x, y, L.teams)) { cycleTeams(); mp.host.setRules(rulesChoice()); return true; }
     if (L.start && inside(x, y, L.start)) { if (!mp.host.startMatch()) showToast(`Need ${MULTIPLAYER.minPlayersToStart}+ players to start`); return true; }
   }
   return hudTap(x, y);

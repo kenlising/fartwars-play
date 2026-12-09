@@ -14,7 +14,7 @@ function shoot() {
 
   const ang = aimAngle(), m = muzzle(player.x, player.y, ang), target = mouseWorld();
   for (const s of makeShots(g, m, ang, target.x, target.y)) {
-    bullets.push({ ...s, dmg: g.dmg, color: g.color, rocket: g.rocket, cloud: g.cloud, hit: new Set() });
+    bullets.push({ ...s, dmg: g.dmg * dmgMult(), color: g.color, rocket: g.rocket, cloud: g.cloud, hit: new Set() });
   }
   if (g.cloud && !g.rocket) fartFan(m.x, m.y, ang, g.spread * 1.4, g.cloud); // the shotgun's fan of gas
 
@@ -35,20 +35,25 @@ function explode(x, y, rocket, cloud) {
   explosionEffects(x, y, rocket.blastRadius);
   addHitStop(0.06);
   if (cloud) fartBlob(x, y, cloud);
-  // gas barrels caught in the blast go off too (a chain reaction)
-  for (const o of obstacles) if (o.hp && !o.down && Math.hypot(o.x - x, o.y - y) < rocket.blastRadius + o.r) hurtBarrel(o, 999);
+  // barrels caught in the blast go off too (a chain reaction); crates take a beating
+  for (const o of obstacles) {
+    if (!o.hp || o.down) continue;
+    const d = Math.hypot(o.x - x, o.y - y), size = o.r || Math.max(o.w, o.h) / 2;
+    if (d < rocket.blastRadius + size) hurtObstacle(o, o.kind === 'barrel' ? 999 : blastDamage(rocket, Math.max(0, d - size)));
+  }
 }
 
-// A gas barrel (world/maps.js) hit by a shot or a blast: at 0 health it blows up like a
-// Fartzooka rocket, hurting enemies (never you) and leaving a fart cloud. It comes back later
-// (classic/items.js).
-function hurtBarrel(o, dmg) {
-  if (!o.hp || o.down) return; // (only barrels can be hurt)
+// A gas barrel or wooden crate (world/maps.js) hit by a shot or a blast. At 0 health a barrel
+// blows up like a Fartzooka rocket, hurting enemies (never you) and leaving a fart cloud; a crate
+// smashes. Both come back later (classic/items.js).
+function hurtObstacle(o, dmg) {
+  if (!o.hp || o.down) return; // (only barrels and crates can be hurt)
   o.hp -= dmg;
   if (o.hp > 0) return;
   o.down = true;
-  o.back = BARREL.respawn;
-  explode(o.x, o.y, BARREL, BARREL.cloud);
+  o.back = comeBackAfter(o);
+  if (o.kind === 'barrel') explode(o.x, o.y, BARREL, BARREL.cloud);
+  else { burst(o.x, o.y, '#b07a3e', 24, 260); burst(o.x, o.y, '#7a5226', 12, 180); addShake(5); sfx.hit(); }
 }
 
 function giveGun(i) {
@@ -62,7 +67,7 @@ function cleanupBullets() {
   const WW = CLASSIC_WORLD.w, WH = CLASSIC_WORLD.h;
   for (const b of bullets) {
     if (outsideArena(b.x, b.y, WW, WH)) b.life = Math.min(b.life, 0);
-    if (b.wall && !b.rocket && !b.walled) { b.walled = true; hurtBarrel(b.wall, b.dmg); } // (a shot that hit cover)
+    if (b.wall && !b.rocket && !b.walled) { b.walled = true; hurtObstacle(b.wall, b.dmg); } // (a shot that hit cover)
     if (b.rocket && !b.exploded && b.life <= 0) {
       b.exploded = true;
       explode(b.x, b.y, b.rocket, b.cloud);

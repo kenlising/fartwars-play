@@ -12,13 +12,23 @@ function createPlayer() {
     skillCd: 0,                          // seconds until the animal's skill is ready
     fx: newFx(),                         // the skill's timers and moves (skills/skills.js)
     facing: Math.PI / 2,                 // the way the animal faces (it turns to where it walks)
+    pw: { speed: 0, damage: 0, shield: 0, shieldT: 0 }, // power-ups going (config.js POWERUPS)
   };
 }
 
 function updatePlayer(dt) {
   const px = player.x, py = player.y;
   // while a skill rolls, charges, leaps or naps, it does the moving (classic/skills.js)
-  if (!updateSkillClassic(dt)) walk(player, dt, CLASSIC_WORLD.w, CLASSIC_WORLD.h);
+  player.speedMul = player.pw.speed > 0 ? POWERUPS[0].mult : 1; // Speed Boots
+  if (!updateSkillClassic(dt)) {
+    walk(player, dt, CLASSIC_WORLD.w, CLASSIC_WORLD.h);
+    // jump pads and secret tunnels (world/maps.js)
+    if (tryPads(player, player.fx)) skillMoment('leap', player.x, player.y); // BOING!
+    else tryTunnels(player, dt);
+  }
+  // power-ups wearing off
+  player.pw.speed -= dt; player.pw.damage -= dt;
+  if ((player.pw.shieldT -= dt) <= 0) player.pw.shield = 0;
   updateFacing(player, px, py, dt);
   updateTouchAim();
   if (fpOn()) { fpAim = fpUpdate(dt, player, inSight(), GUNS[player.gun].speed); player.facing = fp.yaw; } // first person (view3d/fp.js)
@@ -35,8 +45,16 @@ function updatePlayer(dt) {
   if (fpOn() ? fpFiring() : mouse.down || keys[' '] || touch.firing) shoot();
 }
 
+// Double Damage: how much harder your shots hit right now.
+const dmgMult = () => (player.pw.damage > 0 ? POWERUPS[1].mult : 1);
+
 function damagePlayer(amount) {
   amount = skillDamage(player, mySkill(), amount, () => skillMoment('saved', player.x, player.y));
+  if (amount > 0 && player.pw.shield > 0) { // the Shield Bubble soaks it up first
+    const soak = Math.min(player.pw.shield, amount);
+    player.pw.shield -= soak; amount -= soak;
+    if (amount <= 0) { burst(player.x, player.y, POWERUPS[2].color, 6, 140); return; }
+  }
   if (amount <= 0) return;
   player.hp -= amount;
   player.hurt = 0.2;
@@ -78,6 +96,7 @@ function updateTouchAim() {
 
 // Your animal holding the current gun, in a white outline so you can always spot yourself.
 function drawPlayer() {
+  drawPowerAura(powerBits(player.pw), player.x, player.y); // (world/pickups.js)
   drawPlayerBody({ x: player.x, y: player.y, aim: aimAngle(), gun: player.gun, animal: myAnimal,
                    facing: player.facing, flash: player.hurt > 0, outline: '#fff' }, fxBits(player.fx), player.fx);
 }

@@ -8,7 +8,8 @@ function mpDraw() {
     const st = mp.snap.st;
     if (mp.view3d) draw3d(mpScene()); // in 3D: the 3D view, with labels on top (view3d/play3d.js)
     else drawWorld(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY,
-                   { actors: drawMpPlayers, over: st && (() => drawStorm(st, MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY)) });
+                   { under: () => drawObjective2d(objectiveOf(mp.snap)), // the zone or the bean (mp/modes.js)
+                     actors: drawMpPlayers, over: st && (() => drawStorm(st, MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY)) });
     drawMpHud();
   } else {
     clearScreen();
@@ -37,6 +38,7 @@ function drawMpPlayers() {
   for (const p of list) {
     if (!p.al) continue;
     const me = isMe(p);
+    if (!(p.fx & FX_BITS.sneak) || me) drawPowerAura(p.pw, p.x, p.y); // power-ups (world/pickups.js)
     ctx.globalAlpha = p.pr && blink ? 0.45 : 1; // spawn protection: flicker
     const look = drawPlayerBody({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal: p.an, facing: p.facing,
                                   flash: me && player.hurt > 0, outline: shownColor(p) }, p.fx, me ? mp.me.fx : null);
@@ -76,15 +78,28 @@ function drawMpHud() {
   ctx.fillText(`${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, W / 2, 14);
   const storm = stormLine(s.tl);
   if (storm) { textStyle(14, '#c8e65a', { bold: true, align: 'center' }); ctx.fillText(storm, W / 2, 46); }
+  // the game mode's objective (mp/modes.js): a line saying what's going on, and an arrow the way to go
+  const ob = objectiveOf(s), obLine = objectiveLine(ob);
+  const arrowScreen = view3dMode === 'first' && mp.view3d ? fpScreen : mpScreen;
+  if (obLine) { textStyle(15, obLine[1], { bold: true, align: 'center' }); shadowText(obLine[0], W / 2, 46, obLine[1]); }
+  if (ob && me && me.al && mp.me.alive) drawObjectiveArrow(objectiveTarget(ob, mp.me), mp.me, arrowScreen);
+  // teams: each team's total
+  if (s.ru[1]) {
+    textStyle(18, '#fff', { bold: true, align: 'center' });
+    const tot = TEAMS.map((tm, i) => fmtPts(teamScore(i)));
+    shadowText(`${TEAMS[0].name} ${tot[0]}`, W / 2 - 70, s.st || ob ? 66 : 48, TEAMS[0].color);
+    shadowText(`${tot[1]} ${TEAMS[1].name}`, W / 2 + 70, s.st || ob ? 66 : 48, TEAMS[1].color);
+  }
   if (s.st && me && me.al && mp.me.alive && outsideStorm({ x: s.st[0], y: s.st[1], r: s.st[2] }, mp.me.x, mp.me.y)) {
     drawStormWarning(s.st, mp.me, view3dMode === 'first' && mp.view3d ? fpScreen : mpScreen);
   }
 
   // kill feed
   textStyle(14, '#ddd', { align: 'center' });
+  const feedY = s.ru[1] ? 90 : 68;
   mp.feed.forEach((f, i) => {
     ctx.globalAlpha = Math.min(1, f.t);
-    ctx.fillText(`${f.killer} 💨 ${f.victim}`, W / 2, 68 + i * 20);
+    ctx.fillText(`${f.killer} 💨 ${f.victim}`, W / 2, feedY + i * 20);
   });
   ctx.globalAlpha = 1;
 
@@ -93,7 +108,7 @@ function drawMpHud() {
   const x = W - 210, y0 = touchMode ? 130 : 84;
   box(x, y0, 200, 24 + rows.length * 20, '#000a');
   textStyle(13, '#c9b04a', { bold: true });
-  ctx.fillText(`${placeName()} · ${s.pl.length}`, x + 8, y0 + 5, 184);
+  ctx.fillText(`${placeName()} · ${MODES[MODE_ORDER[s.ru[0]]].short}${s.ru[1] ? ` ${s.ru[1]}v${s.ru[1]}` : ''} · ${s.pl.length}`, x + 8, y0 + 5, 184);
   rows.forEach((p, i) => {
     const yy = y0 + 24 + i * 20;
     textStyle(13, shownColor(p), { bold: true });
@@ -102,14 +117,37 @@ function drawMpHud() {
     ctx.fillText(fmtPts(p.s), x + 192, yy);
   });
 
-  // knocked out: respawn countdown
-  if (me && !me.al) {
-    box(0, H / 2 - 60, W, 110, '#000a');
-    textStyle(30, '#fff', { bold: true, align: 'center' });
-    ctx.fillText(`Farted out${mp.killedBy ? ' by ' + mp.killedBy : ''}!`, W / 2, H / 2 - 45, W - 20);
-    textStyle(18, '#fff', { align: 'center' });
-    ctx.fillText(`Respawning in ${Math.max(1, Math.ceil(me.rt))}…`, W / 2, H / 2 + 5);
+  // knocked out: the kill cam, and the respawn countdown
+  if (me && !me.al) drawKillCam(me);
+}
+
+// Each team's total points.
+const teamScore = t => mp.snap.pl.filter(p => p.tm === t).reduce((a, p) => a + p.s, 0);
+
+// The kill cam: the camera follows whoever got you (client.js), with a line from them to where
+// you fell, and what they got you with and how much health they had left, so you can see what
+// happened and do better next time.
+function drawKillCam(me) {
+  const kc = mp.killCam, killer = kc && mp.others.get(kc.by);
+  if (killer) {
+    const toScreen = mp.view3d ? (x, y) => mp.view3d.toScreen(x, y, 30) : mpScreen;
+    const a = toScreen(killer.x, killer.y), b = toScreen(kc.x, kc.y), t = performance.now() / 300;
+    ctx.setLineDash([10, 8]); ctx.strokeStyle = 'rgba(255, 82, 82, 0.8)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(a.x, a.y, 30, t, t + Math.PI * 1.5); ctx.stroke(); // them
+    ctx.beginPath(); ctx.moveTo(b.x - 9, b.y - 9); ctx.lineTo(b.x + 9, b.y + 9); ctx.moveTo(b.x + 9, b.y - 9); ctx.lineTo(b.x - 9, b.y + 9); ctx.stroke(); // you
   }
+  const y = H - (touchMode ? 300 : 210);
+  box(0, y, W, 104, '#000b');
+  textStyle(26, '#fff', { bold: true, align: 'center' });
+  ctx.fillText(`Farted out${mp.killedBy ? ' by ' + mp.killedBy : ''}!`, W / 2, y + 10, W - 20);
+  textStyle(16, '#ffcdd2', { align: 'center' });
+  const detail = kc ? `with the ${GUNS[kc.gun].name} from ${Math.round(Math.hypot(kc.kx - kc.x, kc.ky - kc.y))} away · they had ${Math.round(kc.hp)} health left`
+    : 'The Fart Storm got you: stay inside the circle';
+  ctx.fillText(detail, W / 2, y + 46, W - 20);
+  textStyle(16, '#fff', { align: 'center' });
+  ctx.fillText(`Respawning in ${Math.max(1, Math.ceil(me.rt))}…`, W / 2, y + 74);
 }
 
 // End of match: winner and final standings (drawn instead of the normal HUD).
@@ -121,7 +159,10 @@ function drawResults() {
   drawTitle('MATCH OVER', y0, 44);
   if (!top) return;
 
-  const winner = rows[1] && rows[1].s === top.s ? `It's a tie at ${ptsWord(top.s)}!`
+  const s = mp.snap, teams = s.ru[1];
+  const winner = teams ? (teamScore(0) === teamScore(1) ? `It's a tie at ${ptsWord(teamScore(0))}!`
+      : (t => `🏆 ${TEAMS[t].name} team wins with ${ptsWord(teamScore(t))}!${(s.pl.find(isMe) || {}).tm === t ? ' (your team!)' : ''}`)(teamScore(0) > teamScore(1) ? 0 : 1))
+    : rows[1] && rows[1].s === top.s ? `It's a tie at ${ptsWord(top.s)}!`
     : `🏆 ${isMe(top) ? 'You win' : top.n + ' wins'} with ${ptsWord(top.s)}!`;
   drawTitle(winner, y0 + 60, 22, '#ffe082');
 

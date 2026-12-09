@@ -236,9 +236,15 @@ function buildAnimal(index) {
   const bubble = part(torso, sphereGeo(16), mat('#78a0ff', { opacity: 0.3 }), 0, 0, 0, 24);
   const glowRing = part(root, ringGeo(0.7), mat('#7bd36a', { opacity: 0.6 }), 0, 1, 0, 26, 26, 1);
   glowRing.rotation.x = -Math.PI / 2;
+  // power-ups (config.js POWERUPS): a purple Shield Bubble, a red Double Damage ring, blue Speed Boots streaks
+  const pwShield = part(body, sphereGeo(16), mat('#b388ff', { opacity: 0.25 }), 0, 20, 0, 27);
+  const pwDamage = part(root, ringGeo(0.8), mat('#ff7043', { opacity: 0.8 }), 0, 1.4, 0, 24, 24, 1);
+  pwDamage.rotation.x = -Math.PI / 2;
+  const pwSpeed = part(root, torusGeo(Math.PI * 0.5, 0.12), mat('#4fc3f7', { emissive: '#0d4a66' }), 0, 8, 0, 25, 25, 25);
+  pwSpeed.rotation.x = -Math.PI / 2;
 
   const model = { root, body, torso, head, tail, legs, belly, eyes: eyesGroup, gunPivot, gun: null, gunIndex: -1,
-                  shadow, ring, halo, bubble, glowRing, animal: index, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
+                  shadow, ring, halo, bubble, glowRing, pwShield, pwDamage, pwSpeed, animal: index, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
                   ringColor: null };
   setModelGun(model, 0);
   return model;
@@ -276,7 +282,7 @@ function setModelLook(m, look) {
 }
 
 // Poses model `m` for this frame. s: { x, y, facing, aim, gun, speed (how fast it moved),
-//   lift, spin, bits (FX_BITS), ghost, hidden, blink (spawn protection), gas (0-1), hurt, color }
+//   lift, spin, bits (FX_BITS), ghost, hidden, blink (spawn protection), gas (0-1), hurt, color, pw (power-ups) }
 function animateAnimal(m, s, dt) {
   const t = performance.now() / 1000;
   m.root.visible = !s.hidden && !(s.blink && (t * 8 | 0) % 2);
@@ -320,6 +326,13 @@ function animateAnimal(m, s, dt) {
   m.bubble.visible = napping;
   m.glowRing.visible = !!(s.bits & FX_BITS.free);
   m.glowRing.material.opacity = 0.4 + 0.3 * Math.sin(t * 8);
+  const pw = s.pw | 0; // power-ups: 1 speed, 2 damage, 4 shield
+  m.pwShield.visible = !!(pw & 4);
+  m.pwShield.scale.setScalar(27 + Math.sin(t * 5));
+  m.pwDamage.visible = !!(pw & 2);
+  m.pwDamage.material.opacity = 0.5 + 0.35 * Math.sin(t * 10);
+  m.pwSpeed.visible = !!(pw & 1);
+  m.pwSpeed.rotation.z = t * 8;
   setModelLook(m, s.ghost ? 'ghost' : s.hurt ? 'hurt' : 'normal');
 }
 

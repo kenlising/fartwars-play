@@ -217,6 +217,39 @@ const BRAWL = {
 const BARREL = { hp: 40, blastRadius: 115, blastDmg: 90, respawn: 20,
                  cloud: { count: 10, reach: 110, radius: 45, duration: 5, dps: 20 } };
 
+// Wooden crates (js/world/maps.js) break after this much damage and come back `respawn` seconds later.
+const CRATE = { hp: 150, respawn: 30 };
+
+// Power-ups dropped on the map to fight over (multiplayer every `every` seconds, at most `max`
+// at once; Classic: enemies sometimes drop one). Grab one to get it for `dur` seconds.
+//   speed: walk this much faster   damage: everything you do hurts this much more
+//   shield: a bubble that soaks up this much damage
+const POWERUPS = [
+  { id: 'speed',  name: 'Speed Boots',   icon: '👟', color: '#4fc3f7', dur: 8,  mult: 1.45 },
+  { id: 'damage', name: 'Double Damage', icon: '💥', color: '#ff7043', dur: 8,  mult: 2 },
+  { id: 'shield', name: 'Shield Bubble', icon: '🛡️', color: '#b388ff', dur: 12, amount: 75 },
+];
+const POWERUP_DROPS = { every: 16, max: 2, classicChance: 0.05, classicLifetime: 12 };
+
+// Multiplayer and 3D Brawl game modes (picked in the 3D menu, or by a private room's host).
+//   storm: the Fart Storm closes in   (the rest: see js/mp/modes.js)
+const MODES = {
+  royale: { name: 'Battle Royale', short: 'Royale', desc: 'Most points wins · the Fart Storm closes in', storm: true },
+  hill:   { name: 'King of the Hill', short: 'Hill', desc: 'Stand in the zone to score', storm: false,
+            radius: 150, moveEvery: 40, perSecond: 0.5 },   // points a second for each player holding it
+  bean:   { name: 'Capture the Bean', short: 'Bean', desc: 'Carry the giant bean to the pad', storm: false,
+            capture: 5, carrySpeed: 0.85, returnAfter: 10, padRadius: 55 },
+};
+const MODE_ORDER = ['royale', 'hill', 'bean'];
+
+// Teams (2v2 or 3v3): friendly fire is off, and bots fill any empty places.
+const TEAMS = [{ name: 'Red', color: '#ff5a5a' }, { name: 'Blue', color: '#4fa3ff' }];
+const TEAM_SIZES = [0, 2, 3]; // 0: everyone for themselves
+
+// Jump pads and secret tunnels on the maps (js/world/maps.js).
+const PADS = { radius: 26, flight: 0.7, height: 90 };   // flight: seconds in the air
+const TUNNELS = { radius: 20, cooldown: 1.5 };           // step in one end, pop out of the other
+
 // The Fart Storm: gas closing in during a multiplayer match (js/mp/storm.js).
 const STORM = {
   startAfter: 40,   // seconds into the match before it starts closing in

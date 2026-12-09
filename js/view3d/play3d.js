@@ -19,14 +19,16 @@ function open3dMenu() { state = 'menu3d'; loading3d = null; }
 
 function menu3dLayout() {
   const w = Math.min(360, W - 40), x = W / 2 - w / 2, half = (w - 10) / 2, third = (w - 20) / 3;
-  const top = Math.max(100, H / 2 - 215);
-  const levelY = top + 46 + 34, mapY = levelY + 48, playY = mapY + 36 + 14, h = 52, gap = 10;
+  const top = Math.max(96, H / 2 - 236);
+  const levelY = top + 46 + 34, mapY = levelY + 48, rulesY = mapY + 44, playY = rulesY + 36 + 14, h = 52, gap = 10;
   return {
     third: { x, y: top, w: half, h: 46 },
     first: { x: x + half + 10, y: top, w: half, h: 46 },
     levelY,
     levels: Object.keys(BRAWL.levels).map((k, i) => ({ key: k, r: { x: x + i * (third + 10), y: levelY, w: third, h: 40 } })),
     map: { x, y: mapY, w, h: 36 },
+    mode: { x, y: rulesY, w: half, h: 36 },             // (mp/modes.js: for Brawl vs bots)
+    teams: { x: x + half + 10, y: rulesY, w: half, h: 36 },
     brawl: { x, y: playY, w, h },
     classic: { x, y: playY + h + gap, w, h },
     online: { x, y: playY + 2 * (h + gap), w, h },
@@ -56,7 +58,9 @@ function drawMenu3d() {
   ctx.fillText('Bot difficulty', W / 2, L.levelY - 20);
   for (const { key, r } of L.levels) drawChoice(r, BRAWL.levels[key].name, botLevel === key);
   drawMapButton(L.map);
-  drawButton(L.brawl, 'Brawl vs bots', '#7fd0e0', { sub: `${MULTIPLAYER.matchSeconds / 60}-min battle royale against ${BRAWL.bots} bots` });
+  drawMapButton(L.mode, modeLabel());
+  drawMapButton(L.teams, teamsLabel());
+  drawButton(L.brawl, 'Brawl vs bots', '#7fd0e0', { sub: `${MULTIPLAYER.matchSeconds / 60} min · ${MODES[modeChoice].desc}` });
   drawButton(L.classic, 'Classic waves', '#d4dc5a', { sub: 'Survive the waves, in 3D' });
   drawButton(L.online, insideClaude ? 'Online battle ↗' : 'Online battle', '#9be06a', { sub: 'Real players, in 3D' });
   drawFrame(L.back, { stroke: '#666', width: 2 });
@@ -80,6 +84,8 @@ function menu3dTap(x, y) {
   if (inside(x, y, L.first)) return pickView('first');
   for (const { key, r } of L.levels) if (inside(x, y, r)) { botLevel = key; store.set(BOT_LEVEL_KEY, key); return; }
   if (inside(x, y, L.map)) return cycleMap();
+  if (inside(x, y, L.mode)) return cycleMode();
+  if (inside(x, y, L.teams)) return cycleTeams();
   if (inside(x, y, L.back)) { state = 'menu'; return; }
   if (inside(x, y, soundRect())) return sfx.toggleMute();
   if (loading3d === 'Loading…') return; // (already on its way)
@@ -112,8 +118,12 @@ function mpScene() {
                   facing: mp.me.facing, fx: meSnap.fx | fxBits(mp.me.fx), gas: player.gas, color: '#ffffff', name: 'You',
                   me: true, myFx: mp.me.fx, hurt: player.hurt > 0 });
   }
-  return { world: MULTIPLAYER.world, actors, storm: mp.snap.st, first: view3dMode === 'first', yaw: fp.yaw,
-           me: { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, lift: leapHeight(mp.me.fx.leap) * 70 },
+  // knocked out: the kill cam watches whoever got you, over their shoulder (mp/draw.js draws the rest)
+  const kc = !mp.me.alive && mp.killCam && mp.others.get(mp.killCam.by);
+  const eye = kc ? { x: kc.x, y: kc.y, alive: false, lift: 0 } : { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, lift: leapHeight(mp.me.fx.leap) * 70 };
+  return { world: MULTIPLAYER.world, actors, storm: mp.snap.st, first: view3dMode === 'first' && !kc, yaw: fp.yaw,
+           objective: objectiveOf(mp.snap), // the zone or the bean (mp/modes.js)
+           me: eye,
            blips: [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)).map(o => ({ x: o.x, y: o.y, color: o.c })) };
 }
 
@@ -124,7 +134,7 @@ function classicScene() {
     world: CLASSIC_WORLD, enemies, storm: null, first: view3dMode === 'first', yaw: fp.yaw,
     me: { x: player.x, y: player.y, alive, lift: leapHeight(player.fx.leap) * 70 },
     actors: [{ id: 'me', x: player.x, y: player.y, a: aimAngle(), an: myAnimal, g: player.gun, facing: player.facing,
-               fx: fxBits(player.fx), al: alive ? 1 : 0, gas: player.gas, hp: player.hp, color: '#ffffff', name: 'You',
+               fx: fxBits(player.fx), al: alive ? 1 : 0, gas: player.gas, hp: player.hp, color: '#ffffff', name: 'You', pw: powerBits(player.pw),
                me: true, myFx: player.fx, hurt: player.hurt > 0 }],
     blips: enemies.map(e => ({ x: e.x, y: e.y, color: '#ff5252' })),
   };

@@ -87,7 +87,8 @@ function onSnapshot(s) {
   for (const id of mp.others.keys()) if (!seen.has(id)) mp.others.delete(id);
 
   foods = s.fd.map(([x, y, t]) => ({ ...FOODS[t], x, y, bob: (x * 7 + y) % 10 }));
-  pickups = s.gn.map(([x, y, g]) => ({ x, y, type: 'gun', gun: g, t: 99 }));
+  pickups = s.gn.map(([x, y, g]) => ({ x, y, type: 'gun', gun: g, t: 99 }))
+    .concat(s.pu.map(([x, y, t]) => ({ x, y, type: 'power', power: t, t: 99 }))); // power-ups (config.js)
 }
 
 // The gas clouds that come with an event (shotgun fan, explosion, skill), checked first.
@@ -152,7 +153,12 @@ function onEvent(e) {
       burst(x, y, '#4fc3f7', 15, 260);
       deflate(x, y, PLAYER.radius, vp ? vp.c : '#cccccc'); // pffffft (feel.js)
       if (onScreen(x, y)) sfx.splat();
-      if (victim === mp.myId) { mp.killedBy = nameOf(killer); sfx.death(); buzz(120); }
+      if (victim === mp.myId) {
+        mp.killedBy = nameOf(killer); sfx.death(); buzz(120);
+        // the kill cam (mp/draw.js, view3d/play3d.js): who got you, from where, with what
+        mp.killCam = killer && killer !== mp.myId ? { by: killer, x, y, kx: WX(e.kx), ky: WY(e.ky),
+          gun: GUN(e.kg), hp: chk.num(e.kh, 0, PLAYER.maxHp), t: MULTIPLAYER.respawnSeconds } : null;
+      }
       if (killer === mp.myId) registerKill(); // kill streaks (feel.js)
       if (killer === mp.myId) addFloater(mp.me.x, mp.me.y - 34, `Farted out ${nameOf(victim)}! +${MULTIPLAYER.killPoints}`, '#ffe082');
       else if (assists.includes(mp.myId)) addFloater(mp.me.x, mp.me.y - 34, `Assist! +${MULTIPLAYER.assistPoints}`, '#c8e65a');
@@ -183,6 +189,39 @@ function onEvent(e) {
         gotGunEffects(mp.me.x, mp.me.y, g);
       }
       break;
+    case 'power': { // someone grabbed a power-up
+      const P = POWERUPS[chk.int(e.t, 0, POWERUPS.length - 1)], x = WX(e.x), y = WY(e.y);
+      burst(x, y, P.color, 16, 200);
+      if (mine) { addFloater(mp.me.x, mp.me.y - 34, `${P.icon} ${P.name}!`, P.color); sfx.gunPickup(); }
+      break;
+    }
+    case 'break': { // a crate smashed
+      const x = WX(e.x), y = WY(e.y);
+      burst(x, y, '#b07a3e', 24, 260); burst(x, y, '#7a5226', 12, 180);
+      if (onScreen(x, y)) { addShake(5); sfx.hit(); }
+      break;
+    }
+    case 'grab': // the giant bean (mp/modes.js)
+      if (mine) { addFloater(mp.me.x, mp.me.y - 34, '🫘 Got the bean! To the pad!', '#ffe082'); sfx.gunPickup(); }
+      else showToast(`🫘 ${nameOf(chk.id(e.p))} grabbed the bean!`);
+      break;
+    case 'drop':
+      showToast(`🫘 ${nameOf(chk.id(e.p))} dropped the bean!`);
+      break;
+    case 'cap': {
+      const x = WX(e.x), y = WY(e.y);
+      burst(x, y, '#ffe082', 40, 320); addRing(x, y, 90, '#ffe082');
+      showToast(`🫘 ${mine ? 'You' : nameOf(chk.id(e.p))} scored with the bean! +${MODES.bean.capture}`);
+      sfx.wave();
+      break;
+    }
+    case 'beanBack':
+      showToast('🫘 The bean went back to the middle');
+      break;
+    case 'zone':
+      showToast('👑 The zone moved!');
+      sfx.wave();
+      break;
     case 'storm':
       showToast('💨 The Fart Storm is closing in!');
       sfx.wave();
@@ -190,7 +229,8 @@ function onEvent(e) {
     case 'start':
       mp.feed = [];
       sfx.wave();
-      showToast('🗺️ ' + MAPS[chk.int(e.map, 0, MAPS.length - 1)].name);
+      showToast(`🗺️ ${MAPS[chk.int(e.map, 0, MAPS.length - 1)].name} · ${MODES[MODE_ORDER[chk.int(e.mode, 0, MODE_ORDER.length - 1)]].name}` +
+                (TEAM_SIZES.includes(e.teams) && e.teams ? ` · ${e.teams}v${e.teams}` : ''));
       break;
     case 'end':
       sfx.wave();
