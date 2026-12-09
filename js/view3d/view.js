@@ -108,12 +108,16 @@ const view3d = (() => {
     }
   }
 
-  // The arena for a world this size (built the first time it's needed).
-  function useArena(world) {
-    const key = world.w + 'x' + world.h;
-    if (!arenas.has(key)) arenas.set(key, buildArena(scene, world.w, world.h));
-    for (const [k, a] of arenas) a.root.visible = k === key;
-    arena = arenas.get(key);
+  // The arena for this map in a world this size (built the first time it's needed).
+  function useArena(world, map) {
+    const key = map + ':' + world.w + 'x' + world.h;
+    if (!arenas.has(key)) arenas.set(key, buildArena(scene, world.w, world.h, map));
+    if (arena !== arenas.get(key)) {
+      for (const [k, a] of arenas) a.root.visible = k === key;
+      arena = arenas.get(key);
+      scene.background = new THREE.Color(arena.sky);
+      scene.fog = new THREE.Fog(arena.sky, 1100, 2900); // far things fade into the sky, so the world feels endless
+    }
   }
 
   // ---------- the camera ----------
@@ -340,7 +344,7 @@ const view3d = (() => {
     if (!renderer) return;
     show(true);
     if (firstPerson !== !!src.first) { firstPerson = !!src.first; fit(); }
-    useArena(src.world);
+    useArena(src.world, currentMap.index); // (the map being played: world/maps.js)
     last.x = src.me.x; last.y = src.me.y;
     moveCamera(dt, src);
     syncPlayers(dt, src.actors, src.first);
@@ -351,6 +355,7 @@ const view3d = (() => {
     syncSparks();
     syncItems();
     updateStorm3d(arena, src.storm || null);
+    updateObstacles3d(arena, obstacles, src.first ? null : src.me); // (blown-up barrels; cover in front of you fades)
     renderer.render(scene, camera);
   }
 

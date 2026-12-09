@@ -7,9 +7,14 @@
 const inArenaX = (x, ww) => clamp(x, PLAYER.radius, ww - PLAYER.radius);
 const inArenaY = (y, wh) => clamp(y, PLAYER.radius, wh - PLAYER.radius);
 
+// Moves body, sliding round the map's obstacles (world/maps.js) and staying in the arena.
 function moveBy(body, dx, dy, ww, wh) {
   body.x = inArenaX(body.x + dx, ww);
   body.y = inArenaY(body.y + dy, wh);
+  if (!obstacles.length) return;
+  pushOut(body, PLAYER.radius);
+  body.x = inArenaX(body.x, ww);
+  body.y = inArenaY(body.y, wh);
 }
 
 // Walks by the move controls (WASD or the left thumbstick, core/input.js).
@@ -74,6 +79,7 @@ function leapStep(leap, body, dt) {
   const k = 1 - leap.t / leap.dur;
   body.x = leap.x0 + (leap.x1 - leap.x0) * k;
   body.y = leap.y0 + (leap.y1 - leap.y0) * k;
+  if (leap.t <= 0) pushOut(body, PLAYER.radius); // (it sails over obstacles, but can't land in one)
 }
 
 // How high the frog is (0 on the ground, 1 at the top of the jump).

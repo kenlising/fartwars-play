@@ -10,7 +10,9 @@
 // What a bot does, in order of importance: get out of the Fart Storm, step out of
 // someone else's gas, find food when low on gas, grab guns it hasn't got, and fight the
 // nearest player it can see: circling them at its gun's best range, leading its shots,
-// and using its animal's skill when it fits.
+// and using its animal's skill when it fits. On maps with cover (world/maps.js) it only shoots
+// when nothing is in the way (or at a gas barrel next to its target), goes round cover to get a
+// clear shot, ducks behind it to heal when hurt, and steps sideways when it gets stuck on it.
 
 const BOT_NAMES = ['Gassy Gus', 'Lady Puff', 'Captain Toot', 'Baron Bean', 'Miss Whiff', 'Old Rumble',
                    'Tiny Toot', 'Duke Pong', 'Sir Stinks', 'Nana Breeze', 'Rocket Ron', 'Wind Wendy'];
@@ -123,30 +125,46 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     if (p.gas < 35) { const f = nearest(b, S.foods); if (f) toward(f.x, f.y, 2); }
     const g = nearest(b, S.guns, o => !p.owned[o.g] && dist(b, o) < 500);
     if (g && playing) toward(g.x, g.y, 1.6);
-    if (foe) {
+    // can it shoot them, or is cover in the way? (world/maps.js)
+    const clear = !foe || lineClear(b.x, b.y, foe.x, foe.y, S.obstacles);
+    // hurt: duck behind cover while resting between bursts, and heal up there (health comes back out of a fight)
+    const hurt = p.hp < PLAYER.maxHp * 0.6;
+    const cover = foe && hurt && b.burstT >= 1 && coverSpot(b.x, b.y, foe.x, foe.y, 240, S.obstacles);
+    if (cover) toward(cover.x, cover.y, 1.8);
+    else if (foe) {
       const best = BOT_RANGE[p.gun].best, retreat = p.hp < 30 && p.fx.sneak > 0;
-      const radial = retreat ? -1.5 : d > best + 40 ? 1.2 : d < best - 40 ? -1 : 0;
+      // behind cover: close in and go round it to get a clear shot
+      const radial = retreat ? -1.5 : !clear ? 1 : d > best + 40 ? 1.2 : d < best - 40 ? -1 : 0;
       toward(foe.x, foe.y, radial);
       const tx = -(foe.y - b.y) / (d || 1), ty = (foe.x - b.x) / (d || 1); // circling round them
-      gx += tx * 0.9 * b.strafe; gy += ty * 0.9 * b.strafe;
-      if ((b.strafeT -= dt) <= 0) { b.strafe *= -1; b.strafeT = 0.8 + Math.random() * 1.8; }
+      const circle = clear ? 0.9 : 1.4;
+      gx += tx * circle * b.strafe; gy += ty * circle * b.strafe;
+      // (switching sides now and then, but not while going round cover: that would just zigzag)
+      if (clear && (b.strafeT -= dt) <= 0) { b.strafe *= -1; b.strafeT = 0.8 + Math.random() * 1.8; }
     } else {
       b.wanderT -= dt;
-      if (!b.wander || b.wanderT <= 0 || dist(b, b.wander) < 40) { b.wander = safeSpot(st, WW, WH, 120); b.wanderT = 3 + Math.random() * 3; }
+      if (!b.wander || b.wanderT <= 0 || dist(b, b.wander) < 40) { b.wander = safeSpot(st, WW, WH, 120, S.obstacles); b.wanderT = 3 + Math.random() * 3; }
       toward(b.wander.x, b.wander.y, playing ? 1 : 0.5);
     }
     for (const o of S.players.values()) { // don't stand on top of each other
       if (o.id !== b.id && o.alive && dist(b, o) < 44) toward(b.x * 2 - o.x, b.y * 2 - o.y, 1.2);
     }
+    // stuck against an obstacle: head off sideways for a moment to get round it
+    if (b.detourT > 0) { b.detourT -= dt; const ox = gx; gx += -gy * b.detour * 1.5; gy += ox * b.detour * 1.5; }
     const len = Math.hypot(gx, gy);
     if (len > 1) { gx /= len; gy /= len; }
+    const bx = b.x, by = b.y;
 
     // ---------- moving (a skill move takes over, as it does for players) ----------
     const sk = skillOf(p.animal);
     const speed = PLAYER.speed * level.speed;
     if (b.fx.dash) { dashStep(b.fx.dash, b, sk, dt, WW, WH, null); if (b.fx.dash.t <= 0) b.fx.dash = null; }
     else if (b.fx.leap) { leapStep(b.fx.leap, b, dt); if (b.fx.leap.t <= 0) b.fx.leap = null; }
-    else if (!(b.fx.hib > 0)) moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
+    else if (!(b.fx.hib > 0)) {
+      moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
+      const want = Math.hypot(gx, gy) * speed * dt;
+      if (want > 1 && Math.hypot(b.x - bx, b.y - by) < want * 0.3 && !(b.detourT > 0)) { b.detourT = 0.8; b.detour = b.strafe; } // (the way it was circling)
+    }
 
     // ---------- aiming and shooting ----------
     let tx = b.x + Math.cos(b.aim) * 300, ty = b.y + Math.sin(b.aim) * 300, fire = false, gun = p.gun;
@@ -155,13 +173,17 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
       // lead the shot: aim where they'll be when the fart gets there
       const v = seen.get(foe.id) || { vx: 0, vy: 0 }, time = d / GUNS[gun].speed;
       tx = foe.x + v.vx * time * level.lead; ty = foe.y + v.vy * time * level.lead; // (not perfectly: dodging works)
+      // a gas barrel right next to them? Smarter bots shoot that instead
+      const barrel = level.barrels && S.obstacles.find(o => o.hp && !o.down && Math.hypot(o.x - foe.x, o.y - foe.y) < 80 &&
+        Math.hypot(o.x - b.x, o.y - b.y) > BARREL.blastRadius + 30 && lineClear(b.x, b.y, o.x, o.y, S.obstacles.filter(q => q !== o)));
+      if (barrel) { tx = barrel.x; ty = barrel.y; }
       if ((b.errT -= dt) <= 0) { b.err = (Math.random() * 2 - 1) * level.aimError; b.errT = 0.3 + Math.random() * 0.5; }
       b.aim = turnToward(b.aim, Math.atan2(ty - b.y, tx - b.x) + b.err, dt, 9);
       const lined = Math.abs(angleGap(b.aim, Math.atan2(ty - b.y, tx - b.x))) < 0.35;
       // shooting in bursts: a second on, then a rest (longer on easier levels; the SMG always rests
       // at least half a second, to save gas)
       b.burstT = (b.burstT + dt) % (1 + Math.max(level.rest, gun === 1 ? 0.5 : 0));
-      fire = b.seeT > level.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && b.burstT < 1;
+      fire = b.seeT > level.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && b.burstT < 1 && (clear || !!barrel);
       useSkill(b, p, sk, foe, d);
     } else if (len > 0.1) b.aim = turnToward(b.aim, Math.atan2(gy, gx), dt, 6);
 

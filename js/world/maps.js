@@ -1,0 +1,197 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
+// Maps: the look of each arena and the obstacles in it, for Classic and multiplayer, 2D and 3D.
+//
+// Obstacles block walking and shots (gas clouds drift over them, and a leaping Frog or a thrown
+// carrot sails over), so you can hide behind them and pop out to shoot. Red gas barrels blow up
+// when shot (BARREL in config.js) and come back a while later.
+//
+// Positions are fractions of the arena (0..1), so one layout fits both Classic's arena and the
+// bigger multiplayer one; sizes are in arena units, so a crate is the same size in both.
+// The middle is kept clear: it's where Classic starts you.
+//   box:    { k: kind, x, y, w, h }      circle: { k: kind, x, y, r }
+
+const OBSTACLE_KINDS = {
+  //          2D/3D colours                               height in 3D
+  crate:   { color: '#b07a3e', dark: '#7a5226',             h: 56 },
+  hay:     { color: '#e2c165', dark: '#b8963c',             h: 46 },
+  rock:    { color: '#9a9a92', dark: '#6e6e66',             h: 50 },
+  wall:    { color: '#a8a39a', dark: '#77726a',             h: 62 },
+  barrel:  { color: '#c0392b', dark: '#7d241b',             h: 44, boom: true },
+  pine:    { color: '#2f7a3c', dark: '#5a3a22',             h: 150 },
+  ice:     { color: '#bfe6ff', dark: '#86b8da',             h: 52 },
+  snowman: { color: '#f7fbff', dark: '#c9d6e2',             h: 70 },
+  cactus:  { color: '#4f9a4a', dark: '#336b30',             h: 80 },
+  metal:   { color: '#7f8c99', dark: '#55606b',             h: 60 },
+};
+
+// Each map's look. floor/grid/border: the 2D arena. The rest: the 3D world (sky and fog,
+// mown ground in two stripes, the fields around it, trees and bushes, flowers or not).
+const THEMES = {
+  grass:   { floor: '#1b1d23', grid: '#23262e', border: '#c9b04a', sky: '#a9dcff', groundA: '#7cc25a', groundB: '#72b752',
+             fleckA: '#68a94a', fleckB: '#8ccd68', fields: '#86b85c', trunk: '#7a5233', crown: '#3f8f3c', crown2: '#4ea347', bush: '#5aa84a', flowers: true },
+  farm:    { floor: '#1d261c', grid: '#26301f', border: '#c9b04a', sky: '#b4e0ff', groundA: '#86c45e', groundB: '#7ab955',
+             fleckA: '#6aa84a', fleckB: '#97d470', fields: '#90bf62', trunk: '#7a5233', crown: '#3f8f3c', crown2: '#57a84a', bush: '#5aa84a', flowers: true },
+  desert:  { floor: '#2a2419', grid: '#342c1f', border: '#d9a441', sky: '#f7dcaa', groundA: '#e3c27f', groundB: '#d9b674',
+             fleckA: '#c9a35f', fleckB: '#efd49a', fields: '#d8b878', trunk: '#8a6a3a', crown: '#5c9a48', crown2: '#6faa52', bush: '#a58a52', flowers: false },
+  snow:    { floor: '#232a33', grid: '#2c3540', border: '#9fc3ff', sky: '#dce8f4', groundA: '#f4f8fc', groundB: '#e6eef6',
+             fleckA: '#d6e2ee', fleckB: '#ffffff', fields: '#eef3f8', trunk: '#5a3a22', crown: '#2f6b3c', crown2: '#3d7d48', bush: '#dfe8f0', flowers: false },
+  factory: { floor: '#202226', grid: '#2a2d33', border: '#e07b39', sky: '#d4c2ad', groundA: '#9a9a98', groundB: '#8f8f8d',
+             fleckA: '#7f7f7d', fleckB: '#acacaa', fields: '#7d7b76', trunk: '#5e4a36', crown: '#55604a', crown2: '#66705a', bush: '#6b6f60', flowers: false },
+};
+
+const MAPS = [
+  { id: 'field', name: 'Open Field', theme: 'grass', obstacles: [] }, // no cover at all: the original game
+  { id: 'barnyard', name: 'Barnyard', theme: 'farm', obstacles: [
+    { k: 'crate', x: 0.25, y: 0.25, w: 70, h: 70 }, { k: 'crate', x: 0.75, y: 0.25, w: 70, h: 70 },
+    { k: 'crate', x: 0.25, y: 0.75, w: 70, h: 70 }, { k: 'crate', x: 0.75, y: 0.75, w: 70, h: 70 },
+    { k: 'hay', x: 0.5, y: 0.17, r: 36 }, { k: 'hay', x: 0.5, y: 0.83, r: 36 },
+    { k: 'hay', x: 0.13, y: 0.5, r: 36 }, { k: 'hay', x: 0.87, y: 0.5, r: 36 },
+    { k: 'wall', x: 0.5, y: 0.33, w: 220, h: 24 }, { k: 'wall', x: 0.5, y: 0.67, w: 220, h: 24 },
+    { k: 'crate', x: 0.33, y: 0.5, w: 44, h: 120 }, { k: 'crate', x: 0.67, y: 0.5, w: 44, h: 120 },
+    { k: 'barrel', x: 0.38, y: 0.2, r: 18 }, { k: 'barrel', x: 0.62, y: 0.8, r: 18 },
+    { k: 'barrel', x: 0.1, y: 0.14, r: 18 }, { k: 'barrel', x: 0.9, y: 0.86, r: 18 },
+  ] },
+  { id: 'canyon', name: 'Desert Canyon', theme: 'desert', obstacles: [
+    { k: 'wall', x: 0.3, y: 0.38, w: 28, h: 260 }, { k: 'wall', x: 0.7, y: 0.62, w: 28, h: 260 },
+    { k: 'rock', x: 0.18, y: 0.2, r: 58 }, { k: 'rock', x: 0.82, y: 0.8, r: 58 },
+    { k: 'rock', x: 0.6, y: 0.2, r: 44 }, { k: 'rock', x: 0.4, y: 0.8, r: 44 },
+    { k: 'rock', x: 0.88, y: 0.3, r: 36 }, { k: 'rock', x: 0.12, y: 0.7, r: 36 },
+    { k: 'cactus', x: 0.45, y: 0.3, r: 15 }, { k: 'cactus', x: 0.55, y: 0.7, r: 15 },
+    { k: 'cactus', x: 0.2, y: 0.5, r: 15 }, { k: 'cactus', x: 0.8, y: 0.5, r: 15 },
+    { k: 'barrel', x: 0.32, y: 0.75, r: 18 }, { k: 'barrel', x: 0.68, y: 0.25, r: 18 }, { k: 'barrel', x: 0.5, y: 0.08, r: 18 },
+  ] },
+  { id: 'pines', name: 'Snowy Pines', theme: 'snow', obstacles: [
+    ...[[0.15, 0.18], [0.3, 0.12], [0.7, 0.14], [0.86, 0.22], [0.12, 0.42], [0.88, 0.58], [0.14, 0.82],
+        [0.32, 0.88], [0.68, 0.86], [0.85, 0.8], [0.4, 0.3], [0.6, 0.7]].map(([x, y]) => ({ k: 'pine', x, y, r: 22 })),
+    { k: 'ice', x: 0.5, y: 0.28, w: 120, h: 40 }, { k: 'ice', x: 0.5, y: 0.72, w: 120, h: 40 },
+    { k: 'ice', x: 0.27, y: 0.55, w: 40, h: 110 }, { k: 'ice', x: 0.73, y: 0.45, w: 40, h: 110 },
+    { k: 'snowman', x: 0.62, y: 0.38, r: 26 }, { k: 'snowman', x: 0.38, y: 0.62, r: 26 },
+    { k: 'barrel', x: 0.5, y: 0.12, r: 18 }, { k: 'barrel', x: 0.5, y: 0.88, r: 18 },
+  ] },
+  { id: 'factory', name: 'Bean Factory', theme: 'factory', obstacles: [
+    { k: 'wall', x: 0.5, y: 0.22, w: 30, h: 200 }, { k: 'wall', x: 0.5, y: 0.78, w: 30, h: 200 },
+    { k: 'wall', x: 0.2, y: 0.5, w: 220, h: 30 }, { k: 'wall', x: 0.8, y: 0.5, w: 220, h: 30 },
+    { k: 'metal', x: 0.3, y: 0.28, w: 80, h: 60 }, { k: 'metal', x: 0.7, y: 0.28, w: 80, h: 60 },
+    { k: 'metal', x: 0.3, y: 0.72, w: 80, h: 60 }, { k: 'metal', x: 0.7, y: 0.72, w: 80, h: 60 },
+    { k: 'barrel', x: 0.4, y: 0.35, r: 18 }, { k: 'barrel', x: 0.6, y: 0.65, r: 18 },
+    { k: 'barrel', x: 0.12, y: 0.15, r: 18 }, { k: 'barrel', x: 0.14, y: 0.19, r: 18 },
+    { k: 'barrel', x: 0.88, y: 0.85, r: 18 }, { k: 'barrel', x: 0.86, y: 0.81, r: 18 },
+    { k: 'barrel', x: 0.88, y: 0.15, r: 18 }, { k: 'barrel', x: 0.12, y: 0.85, r: 18 },
+  ] },
+];
+
+// ---------- the map being played ----------
+
+let obstacles = [];                 // the current arena's obstacles, in arena units (see useMap)
+let currentMap = { index: 0, w: 0, h: 0 };
+const mapTheme = () => THEMES[(MAPS[currentMap.index] || MAPS[0]).theme];
+
+// Map `index`'s obstacles for a ww x wh arena: [{ kind, x, y, w, h } or { kind, x, y, r }],
+// barrels with their health (`hp`) and `down` (blown up) and `back` (seconds until they return).
+function mapObstacles(index, ww, wh) {
+  const m = MAPS[index] || MAPS[0];
+  return m.obstacles.map(o => ({
+    kind: o.k, x: o.x * ww, y: o.y * wh, ...(o.r ? { r: o.r } : { w: o.w, h: o.h }),
+    ...(OBSTACLE_KINDS[o.k].boom ? { hp: BARREL.hp, down: false, back: 0 } : {}),
+  }));
+}
+
+// Switches the arena to map `index` (Classic at the start of a run, multiplayer from the host).
+function useMap(index, world) {
+  currentMap = { index: MAPS[index] ? index : 0, w: world.w, h: world.h };
+  obstacles = mapObstacles(currentMap.index, world.w, world.h);
+}
+
+// ---------- which map to play (kept on this device) ----------
+const MAP_KEY = 'fartwars-map';
+let mapChoice = MAPS.some(m => m.id === store.get(MAP_KEY)) ? store.get(MAP_KEY) : 'random';
+
+// The map for the next game: the one picked, or (Random) any map but the last one.
+function pickMapIndex(last = -1) {
+  const i = MAPS.findIndex(m => m.id === mapChoice);
+  if (i >= 0) return i;
+  const options = MAPS.map((m, j) => j).filter(j => j !== last);
+  return options[Math.random() * options.length | 0];
+}
+
+// The menu's map button: Random -> each map in turn -> Random.
+function cycleMap() {
+  const order = ['random', ...MAPS.map(m => m.id)];
+  mapChoice = order[(order.indexOf(mapChoice) + 1) % order.length];
+  store.set(MAP_KEY, mapChoice);
+}
+const mapLabel = () => '🗺️ Map: ' + (mapChoice === 'random' ? 'Random' : MAPS.find(m => m.id === mapChoice).name);
+
+// ---------- the rules: bumping into obstacles and shots hitting them ----------
+
+// Pushes a round body of radius r at (body.x, body.y) out of any obstacle it overlaps
+// (sliding along it, so you can walk round cover).
+function pushOut(body, r, list = obstacles) {
+  for (const o of list) {
+    if (o.down) continue;
+    if (o.r) {
+      const dx = body.x - o.x, dy = body.y - o.y, d = Math.hypot(dx, dy), m = o.r + r;
+      if (d >= m) continue;
+      if (d < 0.01) { body.x = o.x + m; continue; }
+      body.x = o.x + dx / d * m; body.y = o.y + dy / d * m;
+    } else {
+      const hw = o.w / 2, hh = o.h / 2;
+      const cx = clamp(body.x, o.x - hw, o.x + hw), cy = clamp(body.y, o.y - hh, o.y + hh);
+      const dx = body.x - cx, dy = body.y - cy, d = Math.hypot(dx, dy);
+      if (d >= r) continue;
+      if (d > 0.01) { body.x = cx + dx / d * r; body.y = cy + dy / d * r; continue; }
+      // the centre is inside the box: out through the nearest side
+      const out = [[o.x - hw - r - body.x, 0], [o.x + hw + r - body.x, 0], [0, o.y - hh - r - body.y], [0, o.y + hh + r - body.y]]
+        .sort((a, b) => Math.abs(a[0] + a[1]) - Math.abs(b[0] + b[1]))[0];
+      body.x += out[0]; body.y += out[1];
+    }
+  }
+}
+
+// The obstacle at (x, y), if any (a shot there hits it). pad: count points this close as inside.
+function obstacleAt(x, y, list = obstacles, pad = 0) {
+  for (const o of list) {
+    if (o.down) continue;
+    if (o.r ? Math.hypot(x - o.x, y - o.y) < o.r + pad
+            : Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(y - o.y) < o.h / 2 + pad) return o;
+  }
+  return null;
+}
+
+// Can a shot fly straight from (ax, ay) to (bx, by) without hitting an obstacle?
+function lineClear(ax, ay, bx, by, list = obstacles) {
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
+  for (const o of list) {
+    if (o.down) continue;
+    if (o.r) { // closest point of the line to the circle's centre
+      const t = clamp(((o.x - ax) * dx + (o.y - ay) * dy) / len2, 0, 1);
+      if (Math.hypot(ax + dx * t - o.x, ay + dy * t - o.y) < o.r) return false;
+    } else { // the line against the box's sides (slab method)
+      let t0 = 0, t1 = 1;
+      for (const [p, d, lo, hi] of [[ax, dx, o.x - o.w / 2, o.x + o.w / 2], [ay, dy, o.y - o.h / 2, o.y + o.h / 2]]) {
+        if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { t0 = 2; break; } continue; }
+        let a = (lo - p) / d, b = (hi - p) / d;
+        if (a > b) [a, b] = [b, a];
+        t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+        if (t0 > t1) break;
+      }
+      if (t0 <= t1) return false;
+    }
+  }
+  return true;
+}
+
+// A good spot to hide from (fx, fy) near (x, y): just behind the nearest solid obstacle within
+// `range`, on its far side from them (bots use this; barrels make bad cover). Or null.
+function coverSpot(x, y, fx, fy, range, list = obstacles) {
+  let best = null, bestD = range;
+  for (const o of list) {
+    if (o.down || OBSTACLE_KINDS[o.kind].boom) continue;
+    const d = Math.hypot(o.x - x, o.y - y);
+    if (d >= bestD) continue;
+    const ax = o.x - fx, ay = o.y - fy, al = Math.hypot(ax, ay) || 1, size = o.r || Math.max(o.w, o.h) / 2;
+    best = { x: o.x + ax / al * (size + PLAYER.radius + 10), y: o.y + ay / al * (size + PLAYER.radius + 10) };
+    bestD = d;
+  }
+  return best;
+}

@@ -35,6 +35,20 @@ function explode(x, y, rocket, cloud) {
   explosionEffects(x, y, rocket.blastRadius);
   addHitStop(0.06);
   if (cloud) fartBlob(x, y, cloud);
+  // gas barrels caught in the blast go off too (a chain reaction)
+  for (const o of obstacles) if (o.hp && !o.down && Math.hypot(o.x - x, o.y - y) < rocket.blastRadius + o.r) hurtBarrel(o, 999);
+}
+
+// A gas barrel (world/maps.js) hit by a shot or a blast: at 0 health it blows up like a
+// Fartzooka rocket, hurting enemies (never you) and leaving a fart cloud. It comes back later
+// (classic/items.js).
+function hurtBarrel(o, dmg) {
+  if (!o.hp || o.down) return; // (only barrels can be hurt)
+  o.hp -= dmg;
+  if (o.hp > 0) return;
+  o.down = true;
+  o.back = BARREL.respawn;
+  explode(o.x, o.y, BARREL, BARREL.cloud);
 }
 
 function giveGun(i) {
@@ -48,6 +62,7 @@ function cleanupBullets() {
   const WW = CLASSIC_WORLD.w, WH = CLASSIC_WORLD.h;
   for (const b of bullets) {
     if (outsideArena(b.x, b.y, WW, WH)) b.life = Math.min(b.life, 0);
+    if (b.wall && !b.rocket && !b.walled) { b.walled = true; hurtBarrel(b.wall, b.dmg); } // (a shot that hit cover)
     if (b.rocket && !b.exploded && b.life <= 0) {
       b.exploded = true;
       explode(b.x, b.y, b.rocket, b.cloud);

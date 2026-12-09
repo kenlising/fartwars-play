@@ -19,13 +19,14 @@ function open3dMenu() { state = 'menu3d'; loading3d = null; }
 
 function menu3dLayout() {
   const w = Math.min(360, W - 40), x = W / 2 - w / 2, half = (w - 10) / 2, third = (w - 20) / 3;
-  const top = Math.max(105, H / 2 - 195);
-  const levelY = top + 46 + 34, playY = levelY + 40 + 18, h = 52, gap = 10;
+  const top = Math.max(100, H / 2 - 215);
+  const levelY = top + 46 + 34, mapY = levelY + 48, playY = mapY + 36 + 14, h = 52, gap = 10;
   return {
     third: { x, y: top, w: half, h: 46 },
     first: { x: x + half + 10, y: top, w: half, h: 46 },
     levelY,
     levels: Object.keys(BRAWL.levels).map((k, i) => ({ key: k, r: { x: x + i * (third + 10), y: levelY, w: third, h: 40 } })),
+    map: { x, y: mapY, w, h: 36 },
     brawl: { x, y: playY, w, h },
     classic: { x, y: playY + h + gap, w, h },
     online: { x, y: playY + 2 * (h + gap), w, h },
@@ -54,6 +55,7 @@ function drawMenu3d() {
   textStyle(13, '#aaa', { align: 'center' });
   ctx.fillText('Bot difficulty', W / 2, L.levelY - 20);
   for (const { key, r } of L.levels) drawChoice(r, BRAWL.levels[key].name, botLevel === key);
+  drawMapButton(L.map);
   drawButton(L.brawl, 'Brawl vs bots', '#7fd0e0', { sub: `${MULTIPLAYER.matchSeconds / 60}-min battle royale against ${BRAWL.bots} bots` });
   drawButton(L.classic, 'Classic waves', '#d4dc5a', { sub: 'Survive the waves, in 3D' });
   drawButton(L.online, insideClaude ? 'Online battle ↗' : 'Online battle', '#9be06a', { sub: 'Real players, in 3D' });
@@ -77,6 +79,7 @@ function menu3dTap(x, y) {
   if (inside(x, y, L.third)) return pickView('third');
   if (inside(x, y, L.first)) return pickView('first');
   for (const { key, r } of L.levels) if (inside(x, y, r)) { botLevel = key; store.set(BOT_LEVEL_KEY, key); return; }
+  if (inside(x, y, L.map)) return cycleMap();
   if (inside(x, y, L.back)) { state = 'menu'; return; }
   if (inside(x, y, soundRect())) return sfx.toggleMute();
   if (loading3d === 'Loading…') return; // (already on its way)

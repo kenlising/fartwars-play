@@ -13,6 +13,11 @@ https://kenlising.github.io/fartwars-play/
   - **Classic waves** and **Online battle**: the same Classic and multiplayer games, in 3D.
   - First person: click, then move the mouse to look; WASD walks the way you look; Esc frees
     the mouse. On phones the right thumb turns and fires. A radar shows who's around you.
+- **5 maps** (Open Field, Barnyard, Desert Canyon, Snowy Pines, Bean Factory) for Classic and
+  multiplayer, in 2D and 3D. Pick one with the 🗺️ Map button, or Random for a new one each game.
+  Crates, walls, rocks, hay, pines and ice are **cover**: they block walking and shots, so you can
+  hide behind them and pop out to shoot. Red **gas barrels** blow up when shot, hurting everyone
+  nearby but the shooter (who gets the credit), setting off other barrels, and come back later.
 - **Health**: 150, and it slowly comes back after 4 seconds out of a fight. No gun knocks out a
   healthy player in one shot. Bots (Easy, Normal, Hard) rest between bursts, don't all gang up on
   you, and can be dodged by moving. The numbers are in `js/config.js` (`PLAYER`, `GUNS`, `BRAWL`).
@@ -39,7 +44,7 @@ written once.
 | `js/effects/` | Particles, shake, pop-up text and common moments like explosions (`effects.js`); damage numbers, deflating knockouts, kill streaks, hit-pause, phone buzz (`feel.js`) |
 | `js/audio/` | Fart sounds built from scratch (`fart-synth.js`) and playing everything, M mutes (`sounds.js`) |
 | `js/art/` | The 10 animals and facing their way (`animals.js`), the guns (`gun-art.js`) |
-| `js/world/` | What's in the arena in both modes: floor and draw order (`arena.js`), shots (`bullets.js`), gas clouds, food, pickups, carrots |
+| `js/world/` | What's in the arena in both modes: the maps, their cover and barrels (`maps.js`), floor, obstacles and draw order (`arena.js`), shots (`bullets.js`), gas clouds, food, pickups, carrots |
 | `js/skills/` | Animal skills: controls, timers and shared rules (`skills.js`), how they look (`skill-look.js`) |
 | `js/screens/` | The main menu (`menu.js`) and "Choose your animal" (`look.js`) |
 | `js/swarm/` | Bean Swarm: the foes, their flight paths and formation (`foes.js`), the game (`game.js`), animal skills reworked for it (`skills.js`), drawing and taps (`draw.js`) |

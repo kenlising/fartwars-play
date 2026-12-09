@@ -59,6 +59,9 @@ function mpReceive(msg) {
 
 function onSnapshot(s) {
   mp.snap = s;
+  // the host's map (world/maps.js): switch to it if it changed, and show which barrels are blown up
+  if (s.mp !== currentMap.index || currentMap.w !== MULTIPLAYER.world.w) useMap(s.mp, MULTIPLAYER.world);
+  obstacles.forEach((o, i) => { if (o.hp !== undefined) o.down = s.od.includes(i); });
   const seen = new Set();
   for (const p of s.pl) {
     seen.add(p.id);
@@ -187,6 +190,7 @@ function onEvent(e) {
     case 'start':
       mp.feed = [];
       sfx.wave();
+      showToast('🗺️ ' + MAPS[chk.int(e.map, 0, MAPS.length - 1)].name);
       break;
     case 'end':
       sfx.wave();

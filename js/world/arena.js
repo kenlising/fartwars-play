@@ -5,22 +5,58 @@
 // Empties the arena (a new game or match, or leaving one).
 function clearWorld() {
   bullets = []; clouds = []; foods = []; pickups = []; carrots = [];
+  obstacles = []; // (no cover until a map is picked: world/maps.js)
   clearEffects();
 }
 
 // The arena floor: a grid with a gold border, ww x wh, seen from camera (camX, camY).
 // Only the part on screen is drawn.
 function drawFloor(ww, wh, camX, camY) {
-  box(0, 0, ww, wh, '#1b1d23');
-  ctx.strokeStyle = '#23262e'; ctx.lineWidth = 1;
+  const th = mapTheme(); // the map's colours (world/maps.js)
+  box(0, 0, ww, wh, th.floor);
+  ctx.strokeStyle = th.grid; ctx.lineWidth = 1;
   const x0 = Math.max(0, Math.floor(camX / 50) * 50), x1 = Math.min(ww, camX + viewW() + 50);
   const y0 = Math.max(0, Math.floor(camY / 50) * 50), y1 = Math.min(wh, camY + viewH() + 50);
   ctx.beginPath();
   for (let x = x0; x <= x1; x += 50) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
   for (let y = y0; y <= y1; y += 50) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
   ctx.stroke();
-  ctx.strokeStyle = '#c9b04a'; ctx.lineWidth = 4;
+  ctx.strokeStyle = th.border; ctx.lineWidth = 4;
   ctx.strokeRect(0, 0, ww, wh);
+}
+
+// The map's obstacles, seen from above (world/maps.js), each with a shadow.
+function drawObstacles() {
+  const t = performance.now() / 1000;
+  for (const o of obstacles) {
+    const k = OBSTACLE_KINDS[o.kind];
+    if (o.down) { ellipse(o.x, o.y, o.r * 1.4, o.r * 1.1, 'rgba(0, 0, 0, 0.35)'); continue; } // a blown-up barrel's scorch mark
+    if (o.r) {
+      groundShadow(o.x + 5, o.y + 7, o.r, o.r * 0.9, 0.3);
+      circle(o.x, o.y, o.r, k.color);
+      ring(o.x, o.y, o.r, k.dark, 3);
+      if (o.kind === 'hay') { ring(o.x, o.y, o.r * 0.6, k.dark, 2); ring(o.x, o.y, o.r * 0.25, k.dark, 2); }
+      else if (o.kind === 'rock') ellipse(o.x - o.r * 0.3, o.y - o.r * 0.3, o.r * 0.35, o.r * 0.22, 'rgba(255,255,255,0.25)', -0.6);
+      else if (o.kind === 'pine') { for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + 0.3; tri(o.x, o.y, o.x + Math.cos(a) * o.r * 1.5, o.y + Math.sin(a) * o.r * 1.5, o.x + Math.cos(a + 0.5) * o.r, o.y + Math.sin(a + 0.5) * o.r, k.color); } circle(o.x, o.y, o.r * 0.4, '#3f8f4a'); }
+      else if (o.kind === 'snowman') { circle(o.x, o.y, o.r * 0.6, '#ffffff'); circle(o.x + o.r * 0.25, o.y, 2.5, '#f08a24'); }
+      else if (o.kind === 'cactus') { for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.strokeStyle = k.dark; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(o.x + Math.cos(a) * o.r, o.y + Math.sin(a) * o.r); ctx.lineTo(o.x + Math.cos(a) * (o.r + 5), o.y + Math.sin(a) * (o.r + 5)); ctx.stroke(); } }
+      else if (o.kind === 'barrel') { // a red gas barrel: shoot it!
+        ring(o.x, o.y, o.r * 0.6, k.dark, 2);
+        textStyle(o.r, '#fff', { align: 'center', base: 'middle' });
+        ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4); ctx.fillText('💨', o.x, o.y + 1); ctx.globalAlpha = 1;
+      }
+    } else {
+      const x = o.x - o.w / 2, y = o.y - o.h / 2;
+      box(x + 6, y + 8, o.w, o.h, 'rgba(0, 0, 0, 0.3)');
+      box(x, y, o.w, o.h, k.color);
+      ctx.strokeStyle = k.dark; ctx.lineWidth = 3; ctx.strokeRect(x + 1.5, y + 1.5, o.w - 3, o.h - 3);
+      ctx.lineWidth = 2; ctx.beginPath();
+      if (o.kind === 'crate' || o.kind === 'metal') { ctx.moveTo(x, y); ctx.lineTo(x + o.w, y + o.h); ctx.moveTo(x + o.w, y); ctx.lineTo(x, y + o.h); }
+      else if (o.kind === 'wall') { for (let i = 1; i * 20 < Math.max(o.w, o.h); i++) { if (o.w > o.h) { ctx.moveTo(x + i * 20, y); ctx.lineTo(x + i * 20, y + o.h); } else { ctx.moveTo(x, y + i * 20); ctx.lineTo(x + o.w, y + i * 20); } } }
+      else if (o.kind === 'ice') { ctx.moveTo(x + 6, y + o.h - 6); ctx.lineTo(x + Math.min(o.w, o.h) * 0.6, y + 6); }
+      ctx.stroke();
+    }
+  }
 }
 
 // Draws the arena from camera (camX, camY), in layers from the ground up:
@@ -37,6 +73,7 @@ function drawWorld(ww, wh, camX, camY, { under = null, actors = null, over = nul
   if (!empty) {
     drawFood();
     drawPickups();
+    drawObstacles();
     if (under) under();
     drawBullets();
     drawCarrots();

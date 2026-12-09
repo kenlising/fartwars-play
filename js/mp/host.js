@@ -32,6 +32,7 @@ function createHost(out, opts = {}) {
     match: 0, phase: 'lobby', time: M.matchSeconds, endT: 0, lobbyT: null,
     nextId: 1, foodT: 0, gunT: 0, snapT: 0,
     storm: null, // the Fart Storm while a match is on (storm.js)
+    map: 0, obstacles: [], // the map and its obstacles (world/maps.js), with each barrel's health
     events: [],
   };
 
@@ -50,7 +51,7 @@ function createHost(out, opts = {}) {
   function spawnPoint() {
     let best = null, bestD = -1;
     for (let i = 0; i < 12; i++) {
-      const { x, y } = safeSpot(S.storm, WW, WH, 80);
+      const { x, y } = safeSpot(S.storm, WW, WH, 80, S.obstacles);
       let d = Infinity;
       for (const p of S.players.values()) if (p.alive) d = Math.min(d, Math.hypot(p.x - x, p.y - y));
       if (d > bestD) { bestD = d; best = { x, y }; }
@@ -185,15 +186,45 @@ function createHost(out, opts = {}) {
 
   function explode(b) {
     const g = GUNS[b.gun];
-    for (const v of S.players.values()) {
-      if (!v.alive || v.id === b.owner) continue;
-      const d = Math.hypot(v.x - b.x, v.y - b.y);
-      if (d < g.rocket.blastRadius + PLAYER.radius) damage(v, blastDamage(g.rocket, d), b.owner);
-    }
-    const c = g.cloud || { duration: 0, dps: 0 };
-    emit({ k: 'boom', b: b.id, x: r1(b.x), y: r1(b.y), r: g.rocket.blastRadius,
-           ...cloudEvent(g.cloud ? addClouds(blobPuffs(b.x, b.y, c), c, b.owner) : [], c) });
+    blast(b.x, b.y, g.rocket, g.cloud, b.owner, b.id);
   }
+
+  // A blast at (x, y) (a Fartzooka rocket, or a gas barrel): hurts everyone near but `owner`,
+  // sets off barrels in reach, and leaves a fart cloud. bulletId: the rocket's, or -1.
+  function blast(x, y, rocket, cloud, owner, bulletId) {
+    for (const v of S.players.values()) {
+      if (!v.alive || v.id === owner) continue;
+      const d = Math.hypot(v.x - x, v.y - y);
+      if (d < rocket.blastRadius + PLAYER.radius) damage(v, blastDamage(rocket, d), owner);
+    }
+    const c = cloud || { duration: 0, dps: 0 };
+    emit({ k: 'boom', b: bulletId, x: r1(x), y: r1(y), r: rocket.blastRadius,
+           ...cloudEvent(cloud ? addClouds(blobPuffs(x, y, c), c, owner) : [], c) });
+    for (const o of S.obstacles) if (o.hp && !o.down && Math.hypot(o.x - x, o.y - y) < rocket.blastRadius + o.r) hurtBarrel(o, 999, owner);
+  }
+
+  // Gas barrels (world/maps.js): blow up when their health runs out; the shooter gets the credit.
+  function hurtBarrel(o, dmg, owner) {
+    if (!o.hp || o.down) return; // (only barrels can be hurt)
+    o.hp -= dmg;
+    if (o.hp > 0) return;
+    o.down = true;
+    o.back = BARREL.respawn;
+    blast(o.x, o.y, BARREL, BARREL.cloud, owner, -1);
+  }
+
+  // ...and come back a while later, once nobody is standing where they go.
+  function updateBarrels(dt) {
+    for (const o of S.obstacles) {
+      if (!o.down || (o.back -= dt) > 0) continue;
+      if ([...S.players.values()].every(p => !p.alive || Math.hypot(p.x - o.x, p.y - o.y) > o.r + PLAYER.radius + 6)) {
+        o.down = false; o.hp = BARREL.hp;
+      }
+    }
+  }
+
+  function setMap(i) { S.map = i; S.obstacles = mapObstacles(i, WW, WH); }
+  setMap(pickMapIndex()); // (the hosting player's choice, world/maps.js)
 
   function updateBullets(dt) {
     for (const b of S.bullets) {
@@ -208,6 +239,12 @@ function createHost(out, opts = {}) {
           emit({ k: 'hit', b: b.id, v: v.id, x: r1(b.x), y: r1(b.y) });
           b.life = 0;
         }
+      }
+      // cover stops shots: rockets burst against it, other shots hurt barrels
+      const wall = b.life > 0 && !b.done && obstacleAt(b.x, b.y, S.obstacles);
+      if (wall) {
+        if (isRocket) { explode(b); b.done = true; } else hurtBarrel(wall, GUNS[b.gun].dmg, b.owner);
+        b.life = 0;
       }
       const outside = outsideArena(b.x, b.y, WW, WH);
       if (isRocket && !b.done && (b.life <= 0 || outside)) { explode(b); b.done = true; }
@@ -236,7 +273,7 @@ function createHost(out, opts = {}) {
 
   // ---------- pickups ----------
 
-  const randomSpot = () => safeSpot(S.storm, WW, WH, 60); // food and guns drop inside the storm's circle
+  const randomSpot = () => safeSpot(S.storm, WW, WH, 60, S.obstacles); // food and guns drop inside the storm's circle (not in cover)
 
   function updatePickups(dt) {
     S.foodT -= dt;
@@ -279,8 +316,9 @@ function createHost(out, opts = {}) {
     S.time = M.matchSeconds;
     S.bullets = []; S.clouds = []; S.foods = []; S.guns = [];
     S.storm = newStorm(WW, WH);
+    setMap(S.match > 1 ? pickMapIndex(S.map) : S.map); // a new map each match if Random (the first keeps the lobby's); barrels all back
     for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; respawn(p); }
-    emit({ k: 'start', m: S.match });
+    emit({ k: 'start', m: S.match, map: S.map });
   }
 
   function snapshot() {
@@ -301,6 +339,7 @@ function createHost(out, opts = {}) {
       fd: S.foods.map(f => [r1(f.x), r1(f.y), f.type]),
       gn: S.guns.map(g => [r1(g.x), r1(g.y), g.g]),
       st: S.storm ? [r1(S.storm.x), r1(S.storm.y), r1(S.storm.r)] : null,
+      mp: S.map, od: S.obstacles.flatMap((o, i) => (o.down ? [i] : [])), // the map, and which barrels are blown up
     };
   }
 
@@ -334,6 +373,7 @@ function createHost(out, opts = {}) {
       }
     }
     skills.update(dt);
+    updateBarrels(dt);
     updateBullets(dt);
     updateClouds(dt);
     stormDamage(dt);

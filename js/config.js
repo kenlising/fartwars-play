@@ -202,12 +202,20 @@ const BRAWL = {
   //   rest: seconds a bot stops shooting after each second of shooting (time for you to hit back)
   //   onYou: most bots that go after you at once (the rest pick someone else), so you never get mobbed
   //   lead: how well they aim ahead of a moving target (1 = perfectly; lower = dodging works)
+  //   barrels: shoot gas barrels next to their target (world/maps.js)
   levels: {
-    easy:   { name: 'Easy',   speed: 0.7,  aimError: 0.4,  reaction: 1.0,  sight: 500, skill: 0.02, rest: 1.2, onYou: 1, lead: 0.3 },
-    normal: { name: 'Normal', speed: 0.85, aimError: 0.26, reaction: 0.6,  sight: 650, skill: 0.04, rest: 0.9, onYou: 2, lead: 0.55 },
-    hard:   { name: 'Hard',   speed: 0.95, aimError: 0.09, reaction: 0.25, sight: 900, skill: 0.1,  rest: 0.2, onYou: 3, lead: 0.85 },
+    easy:   { name: 'Easy',   speed: 0.7,  aimError: 0.4,  reaction: 1.0,  sight: 500, skill: 0.02, rest: 1.2, onYou: 1, lead: 0.3,  barrels: false },
+    normal: { name: 'Normal', speed: 0.85, aimError: 0.26, reaction: 0.6,  sight: 650, skill: 0.04, rest: 0.9, onYou: 2, lead: 0.55, barrels: true },
+    hard:   { name: 'Hard',   speed: 0.95, aimError: 0.09, reaction: 0.25, sight: 900, skill: 0.1,  rest: 0.2, onYou: 3, lead: 0.85, barrels: true },
   },
 };
+
+// Red gas barrels on the maps (js/world/maps.js): shoot one and it blows up, hurting everyone
+// near it but the shooter (in Classic: only enemies) and leaving a fart cloud. Barrels next to it
+// go off too. It comes back `respawn` seconds later.
+//   hp: damage it takes   blastRadius/blastDmg: like the Fartzooka's (full in the middle, half at the edge)
+const BARREL = { hp: 40, blastRadius: 115, blastDmg: 90, respawn: 20,
+                 cloud: { count: 10, reach: 110, radius: 45, duration: 5, dps: 20 } };
 
 // The Fart Storm: gas closing in during a multiplayer match (js/mp/storm.js).
 const STORM = {

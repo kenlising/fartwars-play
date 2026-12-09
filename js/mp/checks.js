@@ -30,6 +30,8 @@ function checkSnapshot(s) {
     fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),
     gn: chk.list(s.gn, 20).filter(Array.isArray).map(g => [WX(g[0]), WY(g[1]), chk.int(g[2], 1, GUNS.length - 1, 1)]),
     st: Array.isArray(s.st) ? [WX(s.st[0]), WY(s.st[1]), chk.num(s.st[2], 0, 5000)] : null, // the storm's safe circle
+    mp: chk.int(s.mp, 0, MAPS.length - 1), // the map (world/maps.js), and which of its barrels are blown up
+    od: chk.list(s.od, 64).filter(i => Number.isInteger(i) && i >= 0 && i < 64),
   };
 }
 

@@ -46,6 +46,8 @@ function start() {
   paused = false; newBest = false;
   releaseAll();
   clearWorld();
+  useMap(pickMapIndex(currentMap.index), CLASSIC_WORLD); // (world/maps.js: the picked map, or a different one each run)
+  callout = { text: '🗺️ ' + MAPS[currentMap.index].name, t: 1.6 };
   player = createPlayer();
   updateCamera();
   enemies = [];

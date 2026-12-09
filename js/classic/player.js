@@ -21,7 +21,7 @@ function updatePlayer(dt) {
   if (!updateSkillClassic(dt)) walk(player, dt, CLASSIC_WORLD.w, CLASSIC_WORLD.h);
   updateFacing(player, px, py, dt);
   updateTouchAim();
-  if (fpOn()) { fpAim = fpUpdate(dt, player, enemies, GUNS[player.gun].speed); player.facing = fp.yaw; } // first person (view3d/fp.js)
+  if (fpOn()) { fpAim = fpUpdate(dt, player, inSight(), GUNS[player.gun].speed); player.facing = fp.yaw; } // first person (view3d/fp.js)
   gunKeys();
 
   // out of the fight for a few seconds: health slowly comes back
@@ -50,11 +50,14 @@ function damagePlayer(amount) {
 
 // ---------- aiming ----------
 
+// Enemies you can shoot at: not hidden behind cover (aim help only locks onto these).
+const inSight = () => (obstacles.length ? enemies.filter(e => lineClear(player.x, player.y, e.x, e.y)) : enemies);
+
 // Where the mouse (or the fire stick's aim) points, in arena units (the mouse itself is in screen units).
 // In 3D: through the 3D camera; in first person, wherever you look (view3d/).
 let fpAim = null; // first person: this frame's aim, from fpUpdate
 const mouseWorld = () => (view3dMode === 'first' && fpAim ? { x: fpAim.x, y: fpAim.y }
-  : view3dMode && view3d.ready ? aimAssist3d(player, view3d.pick(mouse.x, mouse.y), enemies, GUNS[player.gun].speed)
+  : view3dMode && view3d.ready ? aimAssist3d(player, view3d.pick(mouse.x, mouse.y), inSight(), GUNS[player.gun].speed)
   : { x: mouse.x / viewZoom() + cam.x, y: mouse.y / viewZoom() + cam.y });
 
 function aimAngle() {
@@ -65,7 +68,7 @@ function aimAngle() {
 // The fire stick on touch screens: aims (and fires) at the enemies.
 function updateTouchAim() {
   if (fpOn()) { touch.firing = false; return; } // (first person: the stick turns you instead, view3d/fp.js)
-  const a = touchAim(player.x, player.y, enemies, GUNS[player.gun].speed);
+  const a = touchAim(player.x, player.y, inSight(), GUNS[player.gun].speed);
   touch.firing = !!a;
   if (!a) return;
   // the mouse is in screen units

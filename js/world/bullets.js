@@ -6,6 +6,9 @@ let bullets = [];
 function updateBullets(dt) {
   for (const b of bullets) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    // obstacles stop shots (world/maps.js); Classic hurts barrels they hit (classic/weapons.js)
+    const wall = b.life > 0 && obstacleAt(b.x, b.y);
+    if (wall) { b.life = 0; b.wall = wall; burst(b.x, b.y, OBSTACLE_KINDS[wall.kind].dark, 3, 90); }
     if (Math.random() < (b.rocket ? 1 : 0.3)) { // gassy trail
       particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30,
                        life: b.rocket ? 0.5 : 0.25, color: b.rocket ? '#b09050' : b.color });

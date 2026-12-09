@@ -35,8 +35,16 @@ function updateEnemies(dt) {
   for (const e of enemies) {
     const goal = enemyTarget(e); // you, unless you're sneaking (classic/skills.js)
     const gx = goal.x - e.x, gy = goal.y - e.y, gd = Math.hypot(gx, gy) || 1;
-    e.x += gx / gd * e.speed * dt;
-    e.y += gy / gd * e.speed * dt;
+    // stuck against cover: go sideways for a moment to get round it
+    let mx = gx / gd, my = gy / gd;
+    if (e.detourT > 0) { e.detourT -= dt; mx += -gy / gd * e.detour * 1.5; my += gx / gd * e.detour * 1.5; const l = Math.hypot(mx, my); mx /= l; my /= l; }
+    const ox = e.x, oy = e.y;
+    e.x += mx * e.speed * dt;
+    e.y += my * e.speed * dt;
+    if (obstacles.length) {
+      pushOut(e, e.r);
+      if (Math.hypot(e.x - ox, e.y - oy) < e.speed * dt * 0.35 && !(e.detourT > 0)) { e.detourT = 0.7; e.detour = Math.random() < 0.5 ? 1 : -1; }
+    }
     e.flash -= dt; e.hitCd -= dt; e.gassed -= dt;
 
     // touching you hurts (with a cooldown so it's not every frame)

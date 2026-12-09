@@ -11,7 +11,8 @@ function menuLayout() {
     brawl: { x, y: top + h + gap, w: half, h },
     multi: { x: x + half + 10, y: top + h + gap, w: half, h },
     ...youButtons(x, top + 2 * (h + gap), w),
-    textY: top + 2 * (h + gap) + 58,
+    map: { x, y: top + 2 * (h + gap) + 50, w, h: 36 }, // which map to play (world/maps.js)
+    textY: top + 2 * (h + gap) + 100,
   };
 }
 
@@ -22,6 +23,7 @@ function menuTap(x, y) {
   else if (inside(x, y, L.swarm)) startSwarm();
   else if (inside(x, y, L.brawl)) open3dMenu(); // 3D: Brawl vs bots, Classic or online, over the shoulder or first person (view3d/play3d.js)
   else if (inside(x, y, L.multi)) openMultiplayer();
+  else if (inside(x, y, L.map)) cycleMap();
   else youTap(x, y, L, 'menu');
 }
 
@@ -37,6 +39,7 @@ function drawMenu() {
     { sub: `Online · up to ${MULTIPLAYER.maxPlayers}` });
   drawButton(L.brawl, '3D', '#7fd0e0', { sub: 'Brawl · first person' });
   drawYouButtons(L);
+  drawMapButton(L.map);
   textStyle(12, '#777', { align: 'center', base: 'bottom' });
   ctx.fillText(AUTHOR, W / 2, H - 8); // the author credit (see LICENSE)
 
@@ -47,6 +50,13 @@ function drawMenu() {
     'Every gun runs on gas. Eat food to fill your tank:',
     '🥫 beans (most gas) · 🥦 broccoli · 🍦 ice cream · 🥣 oats · 🥤 soda',
   ], L.textY, 15, '#aaa', 1.6);
+}
+
+// The map button (main menu and 3D menu): tap for the next map, or Random.
+function drawMapButton(r) {
+  drawFrame(r, { fill: '#1e2027', stroke: '#c9b04a', width: 2 });
+  textStyle(15, '#eee', { bold: true, align: 'center', base: 'middle' });
+  ctx.fillText(mapLabel() + '  ▸', r.x + r.w / 2, r.y + r.h / 2, r.w - 12);
 }
 
 // ---------- your animal and name (main menu and multiplayer menu) ----------

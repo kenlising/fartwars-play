@@ -37,10 +37,11 @@ function closeStorm(storm, timeLeft) {
 const outsideStorm = (storm, x, y) => !!storm && Math.hypot(x - storm.x, y - storm.y) > storm.r;
 
 // A random spot in the arena, inside the safe circle (with a margin), for spawns and drops.
-function safeSpot(storm, ww, wh, edge) {
-  for (let i = 0; i < 30; i++) {
+// list: the map's obstacles (world/maps.js), kept clear of.
+function safeSpot(storm, ww, wh, edge, list = []) {
+  for (let i = 0; i < 40; i++) {
     const x = edge + Math.random() * (ww - 2 * edge), y = edge + Math.random() * (wh - 2 * edge);
-    if (!storm || Math.hypot(x - storm.x, y - storm.y) < storm.r - 40) return { x, y };
+    if ((!storm || Math.hypot(x - storm.x, y - storm.y) < storm.r - 40) && !obstacleAt(x, y, list, PLAYER.radius + 14)) return { x, y };
   }
   const a = Math.random() * TAU, d = Math.random() * storm.r * 0.7; // tiny circle: somewhere near the middle
   return { x: storm.x + Math.cos(a) * d, y: storm.y + Math.sin(a) * d };

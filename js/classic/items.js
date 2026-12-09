@@ -11,7 +11,7 @@ function spawnFood() {
   do {
     x = clamp(cx + (Math.random() - 0.5) * 1100, 60, WW - 60);
     y = clamp(cy + (Math.random() - 0.5) * 800, 60, WH - 60);
-  } while (player && Math.hypot(x - player.x, y - player.y) < 150 && ++tries < 20);
+  } while ((obstacleAt(x, y, obstacles, 24) || (player && Math.hypot(x - player.x, y - player.y) < 150)) && ++tries < 30);
   foods.push(makeFood(x, y));
 }
 
@@ -51,4 +51,11 @@ function updateItems(dt) {
     burst(p.x, p.y, '#fff', 12);
   }
   pickups = pickups.filter(p => p.t > 0);
+
+  // blown-up gas barrels come back after a while (once nobody is standing where they go)
+  for (const o of obstacles) {
+    if (!o.down || (o.back -= dt) > 0) continue;
+    const clear = [player, ...enemies].every(b => Math.hypot(b.x - o.x, b.y - o.y) > o.r + (b.r || PLAYER.radius) + 6);
+    if (clear) { o.down = false; o.hp = BARREL.hp; }
+  }
 }
