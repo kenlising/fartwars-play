@@ -226,7 +226,7 @@ const screen3d = (x, y) => view3d.toScreen(x, y, view3d.aimHeight);
 //   over the shoulder, a target near the mouse pulls your aim onto it (and ahead of it if it's
 //   moving); first person does the same near the crosshair (fp.js). A ring shows who you're
 //   locked onto, and a marker flashes when your shot lands.
-const AIM_MAGNET = 60; // arena units from the spot under the mouse
+const AIM_MAGNET = 85; // arena units from the spot under the mouse
 let aimLock = null;    // the target your aim is pulled onto (over the shoulder, with a mouse)
 let hitMarkT = 0;      // seconds left of the "you hit!" marker
 

@@ -107,7 +107,7 @@ straight out from the middle of the screen.
 | File | What it does |
 |---|---|
 | `kit.js` | Loads Three.js (only when a 3D game starts), shared materials and shapes, emoji pictures |
-| `animal-3d.js` | The 10 animals and 4 guns built from spheres, cones and capsules (no model files), and animating them: walking, wagging, blinking, a tummy that grows with gas, rolls, leaps, naps and sneaking |
+| `animal-3d.js` | The 10 animals and 4 guns built from spheres, cones and capsules (no model files), in a cute cartoon style (big heads, shiny eyes, rosy cheeks, toon shading and outlines), and animating them: walking, wagging, blinking, a tummy that grows with gas, rolls, leaps, naps and sneaking |
 | `arena-3d.js` | The mown field, fence, trees, barn, sky and lights, and the Fart Storm's wall of gas |
 | `view.js` | The camera (over the shoulder, or at your eyes with your gun in view), copying players, Classic's enemies, shots, gas, food and sparks into the scene, and finding the arena spot under the mouse |
 | `fp.js` | First person: grabbing the mouse to look around, walking the way you look, aiming down the middle (with a nudge onto targets by the crosshair), the crosshair, radar and red hurt flash |

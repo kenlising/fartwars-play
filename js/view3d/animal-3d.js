@@ -4,17 +4,22 @@
 //
 // buildAnimal(index) -> a model; animateAnimal(model, look, dt) poses it every frame.
 // Sizes are in arena units (a player's radius is 16). Models face +x; kit.js's yaw() turns them.
+//
+// The look is a cute cartoon: a big head on a small round body with stubby legs, big shiny eyes,
+// rosy cheeks and a little smile, toon shading and dark outlines (kit.js cartoonize).
 
 // ---------- shared parts ----------
 
-// Two eyes on the front of the head. white: white eyeballs (for dark faces).
-function eyes3d(head, { x = 8.6, y = 2.5, apart = 4.6, size = 2.1, white = false, pupil = '#111111' } = {}) {
+// Two big shiny eyes on the front of the head. white: white eyeballs (for dark faces).
+function eyes3d(head, { x = 8.4, y = 2.5, apart = 4.8, size = 2.9, white = false, pupil = '#111111' } = {}) {
   const g = new THREE.Group();
   head.add(g);
   for (const s of [-1, 1]) {
-    if (white) part(g, sphereGeo(10), mat('#ffffff'), x - 0.6, y, s * apart, size * 1.45);
-    part(g, sphereGeo(10), mat(pupil), x + (white ? 0.5 : 0), y, s * apart, size);
-    part(g, sphereGeo(6), mat('#ffffff'), x + size * 0.75, y + size * 0.45, s * apart - size * 0.3, size * 0.35);
+    if (white) part(g, sphereGeo(10), mat('#ffffff'), x - 0.6, y, s * apart, size * 1.4);
+    part(g, sphereGeo(12), mat(pupil), x + (white ? 0.5 : 0), y, s * apart, size, size * 1.15, size);
+    // two sparkles: a big one up high, a little one below (the cartoon "shiny eyes")
+    part(g, sphereGeo(6), mat('#ffffff', { emissive: '#666666' }), x + size * 0.8, y + size * 0.5, s * apart - size * 0.3, size * 0.38);
+    part(g, sphereGeo(6), mat('#ffffff', { emissive: '#666666' }), x + size * 0.85, y - size * 0.35, s * apart + size * 0.25, size * 0.18);
   }
   return g;
 }
@@ -205,25 +210,30 @@ function buildAnimal(index) {
   body.add(torso);
 
   const frog = a.id === 'frog';
-  part(torso, sphereGeo(20), mat(a.fur), 0, 0, 0, 15, frog ? 10.5 : 12.5, 13);
-  const belly = part(torso, sphereGeo(16), mat(a.light), 3.5, -3, 0, 11, 9, 10.5);
+  // a small, round, squishy body
+  part(torso, sphereGeo(20), mat(a.fur), 0, 0, 0, 13, frog ? 10 : 11.5, 12.5);
+  const belly = part(torso, sphereGeo(16), mat(a.light), 3, -2.5, 0, 9.5, 8, 9.5);
   const legs = [];
-  for (const [lx, lz] of [[8, 7], [8, -7], [-8, 7], [-8, -7]]) {
+  for (const [lx, lz] of [[7, 6.5], [7, -6.5], [-7, 6.5], [-7, -6.5]]) { // stubby little legs
     const leg = new THREE.Group();
-    leg.position.set(lx, -7, lz);
+    leg.position.set(lx, -6.5, lz);
     torso.add(leg);
     const color = a.id === 'panda' ? a.dark : a.fur;
-    part(leg, capsuleGeo(), mat(color), 0, -3, 0, frog && lx < 0 ? 4.2 : 3.2, 2.2, 3.2);
+    part(leg, capsuleGeo(), mat(color), 0, -2.6, 0, frog && lx < 0 ? 4.4 : 3.6, 1.6, 3.6);
     legs.push(leg);
   }
-  const head = new THREE.Group();          // turns towards where the player aims
-  head.position.set(12, frog ? 6 : 9.5, 0);
+  const head = new THREE.Group();          // a big head (turns towards where the player aims)
+  head.position.set(10, frog ? 9 : 13.5, 0);
+  head.scale.setScalar(1.3);
   torso.add(head);
   part(head, sphereGeo(20), mat(a.fur), 0, 0, 0, 11, frog ? 9 : 10.5, 11);
   const tail = new THREE.Group();
   tail.position.set(-14, 2, 0);
   torso.add(tail);
   const eyesGroup = (ANIMAL_3D[a.id] || ANIMAL_3D.pig)({ head, torso, tail, fur: a.fur, dark: a.dark, light: a.light });
+  // rosy cheeks and a little smile (under a snout, where there is one)
+  for (const s of [-1, 1]) part(head, sphereGeo(10), mat('#ff8fab'), 8.3, -1.6, s * 6.8, 2, 1.3, 0.7).rotation.y = s * -0.7;
+  if (!frog) { const smile = part(head, torusGeo(Math.PI, 0.16), mat('#3a2020'), 10.4, -3.6, 0, 1.9); smile.rotation.set(0, Math.PI / 2, Math.PI); }
 
   // the gun: on its own pivot so it points where you aim, whichever way the body faces
   const gunPivot = new THREE.Group();
@@ -242,6 +252,7 @@ function buildAnimal(index) {
   pwDamage.rotation.x = -Math.PI / 2;
   const pwSpeed = part(root, torusGeo(Math.PI * 0.5, 0.12), mat('#4fc3f7', { emissive: '#0d4a66' }), 0, 8, 0, 25, 25, 25);
   pwSpeed.rotation.x = -Math.PI / 2;
+  cartoonize(body, 0.9, new Set([halo])); // toon shading and outlines (kit.js)
 
   const model = { root, body, torso, head, tail, legs, belly, eyes: eyesGroup, gunPivot, gun: null, gunIndex: -1,
                   shadow, ring, halo, bubble, glowRing, pwShield, pwDamage, pwSpeed, animal: index, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
@@ -254,6 +265,7 @@ function setModelGun(m, i) {
   if (m.gunIndex === i) return;
   if (m.gun) m.gunPivot.remove(m.gun);
   m.gun = buildGun(i);
+  cartoonize(m.gun, 0.6);
   m.gun.position.set(3, 0, 10); // held at its right side
   m.gunPivot.add(m.gun);
   m.gunIndex = i;
@@ -267,6 +279,7 @@ function setModelLook(m, look) {
   m.look = look;
   m.body.traverse(o => {
     if (!o.isMesh || o === m.bubble) return;
+    if (o.userData.outline) { o.visible = look !== 'ghost'; return; } // (a sneaking ghost has no outline)
     const base = o.userData.base || (o.userData.base = o.material);
     if (look === 'normal') { o.material = base; return; }
     const key = look + base.uuid;
@@ -355,6 +368,7 @@ function buildFoe(e) {
   }
   part(body, boxGeo(), dark, s * 0.86, s * 0.72, 0, s * 0.1, s * 0.1, s * 0.55); // a cross little mouth
   const gas = part(body, sphereGeo(12), mat('#96c83c', { opacity: 0.45 }), 0, s, 0, s * 1.12);
+  cartoonize(body, 0.9);
   return { root, body, blob, gas, color: e.color, seed: Math.random() * 10 };
 }
 
@@ -366,7 +380,7 @@ function animateFoe(m, e, target) {
   m.body.position.y = hop * e.r * 0.45;
   m.body.scale.set(1 + (1 - hop) * 0.12, 1 - (1 - hop) * 0.15, 1 + (1 - hop) * 0.12); // squashes as it lands
   m.body.rotation.y = yaw(Math.atan2(target.y - e.y, target.x - e.x));
-  m.blob.material = e.flash > 0 ? mat('#ffffff') : mat(m.color);
+  m.blob.material = toonMat(e.flash > 0 ? mat('#ffffff') : mat(m.color)); // (toon shaded: kit.js)
   m.gas.visible = e.gassed > 0;
 }
 

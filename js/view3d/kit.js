@@ -108,3 +108,42 @@ function blobShadow(parent, r) {
 
 // Game angle (2D, y down the screen) to a 3D turn about the up axis. Models are built facing +x.
 const yaw = ang => -ang;
+
+// ---------- the cartoon look (characters: the animals, their guns, Classic's gas monsters) ----------
+// Toon shading (light in a few flat bands, like a cartoon) and a dark outline round each part.
+
+let toonRamp = null;
+const toonCache = new Map();
+function toonMat(m) {
+  let t = toonCache.get(m);
+  if (!t) {
+    if (!toonRamp) { // three bands: shadow, mid, lit
+      toonRamp = new THREE.DataTexture(new Uint8Array([110, 190, 255]), 3, 1, THREE.RedFormat);
+      toonRamp.minFilter = toonRamp.magFilter = THREE.NearestFilter;
+      toonRamp.needsUpdate = true;
+    }
+    t = new THREE.MeshToonMaterial({ color: m.color, gradientMap: toonRamp });
+    if (m.emissive) t.emissive = m.emissive.clone();
+    toonCache.set(m, t);
+  }
+  return t;
+}
+const outlineMat = () => mat('#241c1c', { side: THREE.BackSide });
+
+// Gives every solid part of `group` toon shading, and the bigger ones an outline about `width`
+// arena units thick (a slightly larger copy, drawn inside out, so only its edge shows).
+// skip: parts to leave alone (see-through bubbles, rings on the ground).
+function cartoonize(group, width = 0.9, skip = new Set()) {
+  const parts = [];
+  group.traverse(o => { if (o.isMesh && !skip.has(o) && !o.userData.outline) parts.push(o); });
+  for (const o of parts) {
+    if (o.material.transparent || !(o.material instanceof THREE.MeshLambertMaterial)) continue;
+    o.material = toonMat(o.material);
+    const s = o.scale, smallest = Math.min(s.x, s.y, s.z);
+    if (Math.max(s.x, s.y, s.z) < 2.2 || smallest < 0.5) continue; // (tiny bits like pupils: no outline)
+    const line = new THREE.Mesh(o.geometry, outlineMat());
+    line.scale.set(1 + width / s.x, 1 + width / s.y, 1 + width / s.z);
+    line.userData.outline = true;
+    o.add(line);
+  }
+}

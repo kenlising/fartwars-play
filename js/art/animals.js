@@ -19,15 +19,23 @@ function drawGun(index, aim) {
   ctx.restore();
 }
 
-// Eyes that look towards the aim. white: draw white eyeballs (for dark faces).
-function eyes(r, aim, { y = -0.15, apart = 0.36, size = 0.13, white = false } = {}) {
+// Big shiny cartoon eyes that look towards the aim. white: draw white eyeballs (for dark faces).
+function eyes(r, aim, { y = -0.15, apart = 0.36, size = 0.16, white = false } = {}) {
   const lx = Math.cos(aim) * r * 0.05, ly = Math.sin(aim) * r * 0.05;
   for (const s of [-1, 1]) {
     const ex = s * apart * r, ey = y * r;
-    if (white) ellipse(ex, ey, size * r * 1.5, size * r * 1.5, '#fff');
-    ellipse(ex + lx, ey + ly, size * r, size * r, '#111');
-    ellipse(ex + lx - size * r * 0.35, ey + ly - size * r * 0.35, size * r * 0.35, size * r * 0.35, '#fff');
+    if (white) ellipse(ex, ey, size * r * 1.45, size * r * 1.45, '#fff');
+    ellipse(ex + lx, ey + ly, size * r, size * r * 1.12, '#111');
+    ellipse(ex + lx - size * r * 0.35, ey + ly - size * r * 0.4, size * r * 0.38, size * r * 0.38, '#fff'); // sparkles
+    ellipse(ex + lx + size * r * 0.35, ey + ly + size * r * 0.4, size * r * 0.17, size * r * 0.17, '#fff');
   }
+}
+
+// Rosy cartoon cheeks.
+function blush(r) {
+  ctx.globalAlpha *= 0.55;
+  for (const s of [-1, 1]) ellipse(s * 0.6 * r, 0.2 * r, 0.17 * r, 0.11 * r, '#ff7fa3');
+  ctx.globalAlpha /= 0.55;
 }
 
 // Each animal: things behind the head (ears), then the face on top of the head.
@@ -159,6 +167,7 @@ function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, outline = null
   if (outline) ring(0, 0, r, outline, Math.max(2, r * 0.18));
   else ring(0, 0, r, '#ffffff38', Math.max(1, r * 0.06)); // so dark animals show up on the dark ground
   parts.face(r, a, aim);
+  blush(r);
   if (flash) { ctx.globalAlpha *= 0.75; ellipse(0, 0, r * 1.05, r * 1.05, '#fff'); ctx.globalAlpha /= 0.75; }
   if (spin) ctx.restore();
 }

@@ -150,6 +150,7 @@ const view3d = (() => {
     if (held.userData.gun !== g) {
       if (held.userData.model) held.remove(held.userData.model);
       held.userData.model = buildGun(g);
+      cartoonize(held.userData.model, 0.5);
       held.userData.model.rotation.y = Math.PI / 2; // (guns are built pointing along +x; the camera looks along -z)
       held.add(held.userData.model);
       held.userData.gun = g;
@@ -362,7 +363,7 @@ const view3d = (() => {
         if (power) { // a power-up: its picture (config.js POWERUPS)
           g.userData.model = new THREE.Sprite(emojiMat(POWERUPS[p.power].icon));
           g.userData.model.scale.set(22, 22, 1);
-        } else g.userData.model = heart ? buildHeart() : buildGun(p.gun);
+        } else { g.userData.model = heart ? buildHeart() : buildGun(p.gun); cartoonize(g.userData.model, 0.6); }
         g.userData.model.scale.setScalar(1.5);
         g.add(g.userData.model);
         g.userData.kind = kind;
