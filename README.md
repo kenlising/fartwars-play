@@ -18,6 +18,11 @@ https://kenlising.github.io/fartwars-play/
   Crates, walls, rocks, hay, pines and ice are **cover**: they block walking and shots, so you can
   hide behind them and pop out to shoot. Red **gas barrels** blow up when shot, hurting everyone
   nearby but the shooter (who gets the credit), setting off other barrels, and come back later.
+- **6 guns**: Fart Pistol, SMG, Shotgun, Fartzooka, the long-range **Fart Sniper** and the
+  **Bubble Blaster**, whose bubbles bounce off cover and walls (keys 1-6).
+- **Boss rounds** in Classic: every 5th wave, **the Bean King**. He spits beans, calls for help at
+  half health, and slams the ground (get out of the red circle!). After a slam he's dizzy and
+  takes double damage. Beat him for big points and prizes.
 - **Game modes** (3D Brawl, and private rooms, where the host picks): **Battle Royale** (the Fart
   Storm closes in), **King of the Hill** (stand in the zone to score; it moves now and then) and
   **Capture the Bean** (carry the giant bean to the pad; knock out the carrier to make them drop it).

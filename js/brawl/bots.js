@@ -20,7 +20,7 @@ const BOT_NAMES = ['Gassy Gus', 'Lady Puff', 'Captain Toot', 'Baron Bean', 'Miss
 
 // Each gun's best fighting distance, and how far its shots go.
 const BOT_RANGE = GUNS.map(g => ({
-  best: g.rocket ? 380 : g.pellets > 1 ? 130 : g.delay < 0.1 ? 260 : 320,
+  best: g.sniper ? 560 : g.bubble ? 240 : g.rocket ? 380 : g.pellets > 1 ? 130 : g.delay < 0.1 ? 260 : 320,
   reach: g.speed * (g.life || 1.2) * 0.85,
 }));
 
@@ -79,6 +79,8 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     const can = i => p.owned[i] && p.gas >= GUNS[i].cost * 2;
     if (d < 210 && can(2)) return 2;
     if (d > 240 && d < 600 && can(3) && p.gas > 45) return 3;
+    if (d > 420 && can(4)) return 4;    // the Fart Sniper for far away
+    if (d < 340 && can(5)) return 5;    // bouncy bubbles up close
     if (can(1)) return 1;
     return 0;
   }

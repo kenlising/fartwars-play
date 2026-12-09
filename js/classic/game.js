@@ -51,7 +51,7 @@ function start() {
   player = createPlayer();
   updateCamera();
   enemies = [];
-  wave = 0; score = 0;
+  wave = 0; score = 0; bossesBeaten = 0;
   waveTimer = WAVES.firstDelay;
   foodTimer = FOOD_SPAWN.every;
   for (let i = 0; i < FOOD_SPAWN.startCount; i++) spawnFood();
@@ -60,6 +60,8 @@ function start() {
 function spawnWave() {
   wave++;
   sfx.wave();
+  // every BOSS.every waves: the Bean King, with a smaller crowd (classic/boss.js)
+  if (isBossWave(wave)) { spawnBoss(); for (let i = 0; i < WAVES.baseCount; i++) spawnEnemy(wave); return; }
   for (let i = 0; i < WAVES.baseCount + wave * WAVES.perWave; i++) spawnEnemy(wave);
 }
 
@@ -90,6 +92,7 @@ function update(dt) {
   updateCamera();
   updateBullets(dt);
   updateEnemies(dt);
+  updateFoeShots(dt); // the boss's beans (classic/boss.js)
   applyGasDamage(dt);
   cleanupBullets();      // rockets explode here
   removeDeadEnemies();

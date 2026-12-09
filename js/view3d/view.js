@@ -221,9 +221,15 @@ const view3d = (() => {
         continue;
       }
       if (n >= 500) continue;
-      tmp.position.set(b.x, AIM_HEIGHT, b.y); tmp.scale.setScalar(4.5); tmp.rotation.set(0, 0, 0); tmp.updateMatrix();
+      tmp.position.set(b.x, AIM_HEIGHT, b.y); tmp.scale.setScalar(b.bubble ? 8 : b.sniper ? 3.2 : 4.5); tmp.rotation.set(0, 0, 0); tmp.updateMatrix();
       bulletInst.setMatrixAt(n, tmp.matrix);
       bulletInst.setColorAt(n++, tmpColor.set(b.color || '#c8e65a'));
+    }
+    for (const s of foeShots) { // the Bean King's beans (classic/boss.js)
+      if (n >= 500) break;
+      tmp.position.set(s.x, AIM_HEIGHT, s.y); tmp.scale.set(7, 4.5, 4.5); tmp.rotation.set(0, yaw(Math.atan2(s.vy, s.vx)), 0); tmp.updateMatrix();
+      bulletInst.setMatrixAt(n, tmp.matrix);
+      bulletInst.setColorAt(n++, tmpColor.set('#9a4a2a'));
     }
     bulletInst.count = n;
     bulletInst.instanceMatrix.needsUpdate = true; bulletInst.instanceColor.needsUpdate = true;

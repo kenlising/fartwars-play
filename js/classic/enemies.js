@@ -21,6 +21,7 @@ function spawnEnemy(wave) {
 
 // Damages enemy e, with a flash and a damage number in `color`.
 function hurtEnemy(e, dmg, color = '#fff') {
+  if (bossWeak(e)) { dmg *= BOSS.weak; color = '#ffe082'; } // a dizzy boss takes double (classic/boss.js)
   e.hp -= dmg;
   e.flash = 0.1;
   addDamageNumber(e.x, e.y - e.r, dmg, color); // effects/feel.js
@@ -33,7 +34,8 @@ function hurtEnemiesNear(x, y, radius, dmg) {
 
 function updateEnemies(dt) {
   for (const e of enemies) {
-    const goal = enemyTarget(e); // you, unless you're sneaking (classic/skills.js)
+    const still = e.kind === 'boss' && updateBoss(e, dt); // (the boss winding up a slam, or dizzy: classic/boss.js)
+    const goal = still ? e : enemyTarget(e); // you, unless you're sneaking (classic/skills.js)
     const gx = goal.x - e.x, gy = goal.y - e.y, gd = Math.hypot(gx, gy) || 1;
     // stuck against cover: go sideways for a moment to get round it
     let mx = gx / gd, my = gy / gd;
@@ -103,13 +105,15 @@ function removeDeadEnemies() {
     sfx.splat();
     registerKill();
     if (e.r >= 20) addHitStop(0.05); // a big one going down: a tiny freeze for impact
-    rollDrop(e.x, e.y);
+    if (e.kind === 'boss') bossBeaten(e); else rollDrop(e.x, e.y);
   }
   enemies = enemies.filter(e => e.hp > 0);
 }
 
 function drawEnemies() {
+  drawFoeShots();
   for (const e of enemies) {
+    if (e.kind === 'boss') { drawBoss(e); if (e.gassed > 0) circle(e.x, e.y, e.r, 'rgba(150, 200, 60, 0.3)'); continue; } // (classic/boss.js)
     circle(e.x, e.y, e.r, e.flash > 0 ? '#fff' : e.color);
     if (e.gassed > 0) circle(e.x, e.y, e.r, 'rgba(150, 200, 60, 0.45)'); // green while choking on gas
     if (e.hp < e.maxHp) drawBar(e.x - e.r, e.y - e.r - 9, e.r * 2, 4, e.hp / e.maxHp, '#2ecc71');

@@ -7,6 +7,7 @@ function drawClassicHud() {
   if (state === 'menu') return drawMenu();
   if (state === 'play') { if (!view3dMode) drawEnemyArrows(); drawEdgeLabel(edgeButtonRect(), touchMode ? '⏸ Pause' : '⏸ Pause (P)'); }
   drawPlayerHud(`Wave ${wave}   Score ${score}`, cam.x, cam.y, view3dMode ? screen3d : null); // (3D: view3d/play3d.js)
+  if (state === 'play') drawBossBar(); // the Bean King's health (classic/boss.js)
 
   if (state === 'play' && enemies.length === 0 && wave > 0) {
     textStyle(32, '#fff', { bold: true, align: 'center' });

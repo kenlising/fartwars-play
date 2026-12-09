@@ -180,6 +180,17 @@ function buildGun(i) {
     tube(main, 22, 3, 0, 6.5, 4, 0.7).rotation.z = Math.PI / 2;
     part(g, boxGeo(), wood, 6, -3, 0, 3, 7, 3);
     part(g, boxGeo(), metal, 6, 8.5, 0, 4, 2, 1.5);
+  } else if (i === 4) { // sniper: a long thin barrel with a scope on top
+    part(g, boxGeo(), main, 4, 0, 0, 14, 5, 4);
+    tube(metal, 22, 1, 0, 1.2, 26);
+    tube(mat('#2b2d31'), 6, 5.5, 0, 1.8, 11);
+    part(g, boxGeo(), wood, -6, -1, 0, 9, 5, 3);
+    tube(main, 35.5, 1, 0, 2, 3);
+  } else if (i === 5) { // Bubble Blaster: a round bubble tank and a bubble wand
+    part(g, boxGeo(), mat('#6d7fa8'), 4, 0, 0, 12, 6, 5);
+    part(g, sphereGeo(14), mat(color, { opacity: 0.75 }), 4, 7, 0, 5.5);
+    tube(metal, 14, 0.5, 0, 1.2, 8);
+    part(g, torusGeo(Math.PI * 2, 0.22), main, 21, 0.5, 0, 4).rotation.y = Math.PI / 2;
   } else {              // pistol: a gas tank with a short nozzle
     tube(main, 5, 0, 0, 3.6, 9);
     tube(metal, 13.5, 0.5, 0, 1.5, 9);
@@ -368,8 +379,24 @@ function buildFoe(e) {
   }
   part(body, boxGeo(), dark, s * 0.86, s * 0.72, 0, s * 0.1, s * 0.1, s * 0.55); // a cross little mouth
   const gas = part(body, sphereGeo(12), mat('#96c83c', { opacity: 0.45 }), 0, s, 0, s * 1.12);
-  cartoonize(body, 0.9);
-  return { root, body, blob, gas, color: e.color, seed: Math.random() * 10 };
+  // the Bean King (classic/boss.js): a gold crown, a red ring where his slam will land, dizzy stars
+  let warn = null, stars = null;
+  if (e.kind === 'boss') {
+    const crown = new THREE.Group();
+    crown.position.y = s * 1.85;
+    body.add(crown);
+    const gold = mat('#ffd54f', { emissive: '#5a4000' });
+    part(crown, cylGeo(1, 16), gold, 0, 0, 0, s * 0.42, s * 0.2, s * 0.42);
+    for (let i = 0; i < 5; i++) { const a = i * TAU / 5; part(crown, coneGeo(6), gold, Math.cos(a) * s * 0.34, s * 0.22, Math.sin(a) * s * 0.34, s * 0.1, s * 0.26, s * 0.1); }
+    warn = part(root, ringGeo(0.9), mat('#ff3b3b', { opacity: 0.7 }), 0, 1.5, 0, 1, 1, 1);
+    warn.rotation.x = -Math.PI / 2;
+    stars = new THREE.Group();
+    stars.position.y = s * 2.3;
+    for (let i = 0; i < 3; i++) part(stars, sphereGeo(6), mat('#ffe082', { emissive: '#7a6000' }), Math.cos(i * TAU / 3) * s * 0.6, 0, Math.sin(i * TAU / 3) * s * 0.6, s * 0.1);
+    body.add(stars);
+  }
+  cartoonize(body, e.kind === 'boss' ? 1.4 : 0.9, new Set(warn ? [warn] : []));
+  return { root, body, blob, gas, warn, stars, color: e.color, seed: Math.random() * 10 };
 }
 
 // Hops along after `target` ({x, y}), flashing white when hit and green when gassed.
@@ -382,6 +409,14 @@ function animateFoe(m, e, target) {
   m.body.rotation.y = yaw(Math.atan2(target.y - e.y, target.x - e.x));
   m.blob.material = toonMat(e.flash > 0 ? mat('#ffffff') : mat(m.color)); // (toon shaded: kit.js)
   m.gas.visible = e.gassed > 0;
+  if (e.boss) { // the Bean King: his slam warning and dizzy stars
+    const b = e.boss, k = b.warnT > 0 ? 1 - b.warnT / BOSS.slam.warn : 0;
+    m.warn.visible = b.warnT > 0;
+    m.warn.scale.set(BOSS.slam.radius * Math.max(0.1, k), BOSS.slam.radius * Math.max(0.1, k), 1);
+    m.stars.visible = b.dizzy > 0;
+    m.stars.rotation.y = t * 4;
+    if (b.warnT > 0 || b.dizzy > 0) m.body.position.y = 0; // (standing still, not hopping)
+  }
 }
 
 // A health pack (Classic): a fat red heart.

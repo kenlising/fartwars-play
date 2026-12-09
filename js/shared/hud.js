@@ -12,8 +12,10 @@ const edgeButtonRect = () => ({ x: W - 150, y: 46, w: 140, h: 30 });
 // Gun slots: along the bottom, or along the top on touch screens (away from the thumbs).
 function slotRect(i) {
   if (state === 'swarm' && touchMode) return swarmSlotRect(i); // Bean Swarm has its own (swarm/draw.js)
-  // bigger on phones held sideways; narrower on phones held upright so all four fit
-  const [w, h] = touchMode ? (W > H ? [150, 52] : [115, 46]) : [130, 42];
+  // bigger on phones held sideways; narrower when needed so every gun fits (leaving room for the
+  // gas gauge in the bottom-right corner on computers)
+  const [w0, h] = touchMode ? (W > H ? [150, 52] : [115, 46]) : [130, 42];
+  const w = Math.min(w0, (W - (touchMode ? 40 : 250)) / GUNS.length - 8);
   return { x: 20 + i * (w + 8), y: touchMode ? 80 : H - 60, w, h };
 }
 
@@ -61,7 +63,7 @@ function switchGun(i) {
   player.cd = 0.15;
 }
 
-// Number keys 1-4 pick a gun you own.
+// Number keys 1-6 pick a gun you own.
 function gunKeys() {
   GUNS.forEach((g, i) => { if (keys[String(i + 1)] && player.owned[i] && player.gun !== i) switchGun(i); });
 }

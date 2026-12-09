@@ -42,6 +42,23 @@ const GUN_ART = {
     poly([[4, 6], [9, 6], [8, 13], [3, 13]], DARK);    // grip
     poly([[32, -6], [40, -9], [40, 9], [32, 6]], c);   // flared fart horn
   } },
+  sniper: { len: 64, draw(c) {
+    poly([[-16, -3], [-3, -4], [-3, 3], [-16, 6]], WOOD); // stock
+    box(-3, -4, 16, 7, '#4a4e55');                   // body
+    poly([[0, 3], [5, 3], [3, 9], [-1, 9]], DARK);     // grip
+    box(13, -2.5, 30, 3, MID);                       // long barrel
+    box(2, -10, 13, 4, DARK);                        // scope
+    box(0, -10.5, 3, 5, MID); box(13, -10.5, 3, 5, MID);
+    box(42, -4, 6, 6, c);                            // nozzle
+  } },
+  bubble: { len: 40, draw(c) {
+    poly([[0, 1], [5, 1], [3, 9], [-2, 9]], DARK);   // grip
+    box(-6, -6, 16, 9, '#6d7fa8');                   // body
+    ellipse(1, -10, 7, 6, c);                        // the bubble tank on top
+    ellipse(-1, -12, 2.5, 2, 'rgba(255,255,255,0.7)');
+    box(10, -3, 10, 3, MID);                         // pipe
+    ring(25, -1.5, 5, c, 2.5);                       // bubble wand
+  } },
 };
 
 // Draws gun `index` (into GUNS) at the current origin, pointing right.

@@ -266,6 +266,14 @@ const sfx = (() => {
   // sputter (how much it splutters out at the end), jitter (how uneven), cutoff (muffle).
 
   const shots = {
+    sniper() {   // a sharp crack, then a long squeaky fart
+      hiss({ dur: 0.12, vol: 0.3, from: 3000, to: 800 });
+      fart({ dur: 0.45, pitch: 170, end: 120, wet: 0.1, sputter: 0.2, jitter: 0.1, cutoff: 1400, vol: 0.35 });
+    },
+    bubble() {   // a quick "bloop"
+      if (!ok('bubble', 0.06)) return;
+      tone({ from: 300, to: 900, dur: 0.12, vol: 0.18 });
+    },
     pistol() {   // a crisp little "pfrt"
       fart({ dur: 0.17, pitch: 115, end: 90, wet: 0.15, sputter: 0.35, jitter: 0.15, cutoff: 1000, vol: 0.35 });
     },

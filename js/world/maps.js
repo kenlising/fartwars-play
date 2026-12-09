@@ -257,3 +257,25 @@ function coverSpot(x, y, fx, fy, range, list = obstacles) {
   }
   return best;
 }
+
+// ---------- bouncing shots (the Bubble Blaster) ----------
+
+// Shot b hit obstacle o (or, when o is null, went past the edge of a ww x wh arena): it bounces
+// off like a ball, and has one bounce fewer left (b.bounce). The host and every player run
+// this the same way, so everyone sees the same bounces.
+function bounceShot(b, o, ww, wh) {
+  if (o && o.r) { // off a round thing: mirror the direction in the line from its middle
+    const dx = b.x - o.x, dy = b.y - o.y, l = Math.hypot(dx, dy) || 1, nx = dx / l, ny = dy / l;
+    const dot = b.vx * nx + b.vy * ny;
+    b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny;
+    b.x = o.x + nx * (o.r + 5); b.y = o.y + ny * (o.r + 5);
+  } else if (o) { // off a box: whichever side it went in through
+    const px = (b.x - o.x) / (o.w / 2), py = (b.y - o.y) / (o.h / 2);
+    if (Math.abs(px) > Math.abs(py)) { b.vx = -b.vx; b.x = o.x + Math.sign(px) * (o.w / 2 + 5); }
+    else { b.vy = -b.vy; b.y = o.y + Math.sign(py) * (o.h / 2 + 5); }
+  } else { // off the arena's edge
+    if (b.x < 0 || b.x > ww) { b.vx = -b.vx; b.x = clamp(b.x, 0, ww); }
+    if (b.y < 0 || b.y > wh) { b.vy = -b.vy; b.y = clamp(b.y, 0, wh); }
+  }
+  b.bounce--;
+}

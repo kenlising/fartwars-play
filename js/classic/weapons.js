@@ -14,7 +14,8 @@ function shoot() {
 
   const ang = aimAngle(), m = muzzle(player.x, player.y, ang), target = mouseWorld();
   for (const s of makeShots(g, m, ang, target.x, target.y)) {
-    bullets.push({ ...s, dmg: g.dmg * dmgMult(), color: g.color, rocket: g.rocket, cloud: g.cloud, hit: new Set() });
+    bullets.push({ ...s, dmg: g.dmg * dmgMult(), color: g.color, rocket: g.rocket, cloud: g.cloud, hit: new Set(),
+                   bounce: g.bounce || 0, bubble: !!g.bubble, sniper: !!g.sniper });
   }
   if (g.cloud && !g.rocket) fartFan(m.x, m.y, ang, g.spread * 1.4, g.cloud); // the shotgun's fan of gas
 

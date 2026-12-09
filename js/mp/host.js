@@ -208,7 +208,7 @@ function createHost(out, opts = {}) {
     p.cd = g.delay;
     const m = muzzle(p.x, p.y, p.aim);
     const list = makeShots(g, m, p.aim, p.tx, p.ty).map(s => {
-      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun };
+      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun, bounce: g.bounce || 0 };
       S.bullets.push(b);
       return [b.id, r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.life)];
     });
@@ -285,10 +285,12 @@ function createHost(out, opts = {}) {
       }
       // cover stops shots: rockets burst against it, other shots hurt barrels
       const wall = b.life > 0 && !b.done && obstacleAt(b.x, b.y, S.obstacles);
-      if (wall) {
+      if (wall && b.bounce > 0) bounceShot(b, wall); // (bubbles bounce off cover...)
+      else if (wall) {
         if (isRocket) { explode(b); b.done = true; } else hurtObstacle(wall, GUNS[b.gun].dmg, b.owner);
         b.life = 0;
       }
+      if (b.bounce > 0 && outsideArena(b.x, b.y, WW, WH, 0)) bounceShot(b, null, WW, WH); // (...and off the edge)
       const outside = outsideArena(b.x, b.y, WW, WH);
       if (isRocket && !b.done && (b.life <= 0 || outside)) { explode(b); b.done = true; }
       if (outside) b.life = 0;

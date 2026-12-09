@@ -22,6 +22,12 @@ const GUNS = [
     life: 1.1,
     rocket: { blastRadius: 120, blastDmg: 110 },
     cloud: { count: 14, reach: 150, radius: 55, duration: 6, dps: 25 } },
+  // slow, long range, hits hard (still not a one-shot: 3 hits)
+  { name: 'Fart Sniper',  tag: 'SN', sound: 'sniper',  delay: 1.1,  dmg: 70, speed: 2200, spread: 0,    pellets: 1, cost: 9,   color: '#e8e8ff',
+    life: 0.9, sniper: true },
+  // bubbles that bounce off cover and the arena's edge (`bounce` times) before they pop
+  { name: 'Bubble Blaster', tag: 'BB', sound: 'bubble', delay: 0.24, dmg: 16, speed: 520,  spread: 0.08, pellets: 1, cost: 3,   color: '#7fd0ff',
+    life: 2.2, bounce: 3, bubble: true },
 ];
 
 // Recorded sounds. Gun sounds are matched by the gun's `sound` name above; 'eat' plays when you eat food;
@@ -130,6 +136,18 @@ const PLAYER = { radius: 16, maxHp: 150, speed: 260, maxGas: 100, regenDelay: 4,
 // Classic: the arena is bigger than the screen and the camera follows you around it.
 const CLASSIC_WORLD = { w: 1600, h: 1100 };
 
+// Classic boss rounds: every `every`th wave, the Bean King (js/classic/boss.js).
+//   hp grows by hpGrowth for each boss you've already beaten
+//   slam: every so often he stops, a red circle warns where he'll land, then BOOM (dodge out of it!)
+//         after a slam he's dizzy for `dizzy` seconds and takes `weak` times the damage: hit him then
+//   spit: a fan of `count` beans at you   summon: at `at` of his health, `count` gas monsters join in
+const BOSS = {
+  every: 5, name: 'The Bean King', r: 46, hp: 1400, hpGrowth: 0.3, speed: 40, dmg: 30, color: '#9a4a2a', pts: 500,
+  slam: { every: 7, warn: 1.1, radius: 170, dmg: 35 }, dizzy: 2.6, weak: 2,
+  spit: { every: 2.6, count: 5, spread: 0.7, speed: 330, dmg: 12 },
+  summon: { at: 0.5, count: 4 },
+};
+
 const WAVES = {
   baseCount: 4,         // enemies in wave 0
   perWave: 2,           // extra enemies each wave
@@ -144,7 +162,7 @@ const SWARM = {
   speed: 360,            // how fast you slide left and right
   gasRegen: 5,           // gas a second you get back by yourself (guns cost gas as in Classic)
   // when things unlock: your animal's skill, and each gun (by wave; the Fart Pistol from the start)
-  unlock: { skill: 2, guns: [1, 3, 4, 6] },
+  unlock: { skill: 2, guns: [1, 3, 4, 6, 8, 10] },
   foes: [                // rows of the formation, from the top: art, health (a pistol toot does 25),
     { kind: 'broc',  hp: 50, pts: 150, r: 18 },  // points (double while diving)
     { kind: 'chili', hp: 25, pts: 80,  r: 15 },

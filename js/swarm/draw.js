@@ -44,8 +44,8 @@ function drawSwarm() {
 // Gun slots on touch screens: a compact row at the top, out of the thumbs' way
 // (sideways phones: between the score and the sound label; upright: under the score).
 function swarmSlotRect(i) {
-  const w = Math.min(100, (W - 40) / 4 - 6), h = 36, gap = 6;
-  const left = W > H ? W / 2 - 2 * (w + gap) : 20;
+  const n = GUNS.length, w = Math.min(100, (W - 40) / n - 6), h = 36, gap = 6;
+  const left = W > H ? W / 2 - n / 2 * (w + gap) : 20;
   return { x: left + i * (w + gap), y: W > H ? 6 : 100, w, h };
 }
 

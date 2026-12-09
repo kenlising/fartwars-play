@@ -6,6 +6,7 @@
 function clearWorld() {
   bullets = []; clouds = []; foods = []; pickups = []; carrots = [];
   obstacles = []; pads = []; tunnels = []; // (no cover until a map is picked: world/maps.js)
+  foeShots = [];
   clearEffects();
 }
 
