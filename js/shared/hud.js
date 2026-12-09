@@ -32,14 +32,15 @@ function skillRect() {
 
 // ---------- the whole set ----------
 
-// line: the status text under the health bar. camX/camY: the camera (for the aim marker).
-function drawPlayerHud(line, camX, camY) {
+// line: the status text under the health bar. camX/camY: the camera (for the aim marker);
+// toScreen: where arena spots are on screen, for a camera that isn't the 2D one (3D Brawl).
+function drawPlayerHud(line, camX, camY, toScreen = null) {
   drawBar(22, 22, 200, 14, Math.max(0, player.hp) / PLAYER.maxHp, hpColor(player.hp), 2);
   if (line) { textStyle(18, '#fff', { bold: true }); ctx.fillText(line, 20, 48); }
   drawWeaponSlots();
   drawGasGauge();
   drawSkillButton(player.skillCd);
-  drawTouchControls(camX, camY);
+  drawTouchControls(camX, camY, toScreen);
   drawCallout(); // kill streaks (effects/feel.js)
 }
 

@@ -93,6 +93,7 @@ function eventClouds(e) {
 }
 
 function onScreen(x, y) {
+  if (mp.view3d) return Math.hypot(x - mp.me.x, y - mp.me.y) < 1000; // the 3D camera sees further ahead
   return x > mp.camX - 100 && x < mp.camX + viewW() + 100 && y > mp.camY - 100 && y < mp.camY + viewH() + 100;
 }
 

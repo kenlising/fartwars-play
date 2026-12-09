@@ -6,8 +6,9 @@ function mpDraw() {
   if (state === 'mpmenu') return drawMpMenu();
   if (mp.status === 'playing' && mp.snap) {
     const st = mp.snap.st;
-    drawWorld(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY,
-              { actors: drawMpPlayers, over: st && (() => drawStorm(st, MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY)) });
+    if (mp.view3d) drawBrawl(); // 3D Brawl: the 3D view, with labels on top (brawl/brawl.js)
+    else drawWorld(MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY,
+                   { actors: drawMpPlayers, over: st && (() => drawStorm(st, MULTIPLAYER.world.w, MULTIPLAYER.world.h, mp.camX, mp.camY)) });
     drawMpHud();
   } else {
     clearScreen();
@@ -15,6 +16,11 @@ function mpDraw() {
   }
   if (mp.toast) drawToast(mp.toast.text, mp.toast.t);
 }
+
+// Where arena spot (x, y) is on screen, and how big an arena unit looks there (s).
+// In 3D Brawl the 3D camera decides; otherwise it's the 2D camera.
+const mpScreen = (x, y) => (mp.view3d ? mp.view3d.toScreen(x, y, mp.view3d.aimHeight)
+  : { x: (x - mp.camX) * viewZoom(), y: (y - mp.camY) * viewZoom(), s: viewZoom() });
 
 const isMe = p => p.id === mp.myId;
 const shownName = p => (isMe(p) ? 'You' : p.n);
@@ -48,6 +54,7 @@ const ptsWord = s => `${fmtPts(s)} ${s === 1 ? 'point' : 'points'}`; // "1 point
 const ranking = () => [...mp.snap.pl].sort((a, b) => b.s - a.s || b.k - a.k || a.d - b.d);
 
 function placeName() {
+  if (mp.mode && mp.mode.type === 'bots') return '3D Brawl';
   const w = net.where;
   if (!w) return '';
   return w.quick ? `Quick play · arena ${w.arena}` : `Room ${w.code}`;
@@ -60,7 +67,7 @@ function drawMpHud() {
   drawSoundIndicator();
   drawEdgeLabel(edgeButtonRect(), touchMode ? '✕ Leave' : '✕ Leave (Esc)');
   drawPlayerHud(!me ? '' : s.ph === 'lobby' ? 'Lobby: practice (no damage)' : `${fmtPts(me.s)} pts   ${me.k} kills   ${me.d} deaths`,
-                mp.camX, mp.camY);
+                mp.camX, mp.camY, mpScreen);
   if (s.ph === 'lobby') return drawLobby();
 
   // the clock (flashes red in the last 30 seconds)
@@ -70,7 +77,7 @@ function drawMpHud() {
   const storm = stormLine(s.tl);
   if (storm) { textStyle(14, '#c8e65a', { bold: true, align: 'center' }); ctx.fillText(storm, W / 2, 46); }
   if (s.st && me && me.al && mp.me.alive && outsideStorm({ x: s.st[0], y: s.st[1], r: s.st[2] }, mp.me.x, mp.me.y)) {
-    drawStormWarning(s.st, mp.me, mp.camX, mp.camY);
+    drawStormWarning(s.st, mp.me, mpScreen);
   }
 
   // kill feed
@@ -140,7 +147,8 @@ function drawResults() {
 // Connecting, reconnecting, or couldn't connect.
 function drawMpStatus() {
   textStyle(28, '#fff', { bold: true, align: 'center', base: 'middle' });
-  ctx.fillText(mp.status === 'failed' ? 'Could not connect' : 'Multiplayer', W / 2, H / 2 - 50);
+  const brawl = mp.mode && mp.mode.type === 'bots';
+  ctx.fillText(mp.status === 'failed' ? (brawl ? 'Could not start 3D Brawl' : 'Could not connect') : brawl ? '3D Brawl' : 'Multiplayer', W / 2, H / 2 - 50);
   const text = mp.statusText || 'Connecting…';
   fitFont(text, 17, W - 40);
   ctx.fillStyle = '#ccc';

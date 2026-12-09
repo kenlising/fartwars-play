@@ -17,7 +17,7 @@
 //
 // This file has no drawing or networking in it. createHost(out, opts) takes one
 // function, out(toId, message), where toId null means "send to everyone", and
-// opts { quick: boolean } (quick play starts by itself).
+// opts { quick: boolean (quick play starts by itself), lobbySeconds: its countdown (3D Brawl: shorter) }.
 // The gas clouds part of an event: puffs (as addClouds returns them) and how they hurt.
 const cloudEvent = (puffs, cfg) => ({ puffs, dur: cfg.duration, dps: cfg.dps });
 
@@ -313,7 +313,7 @@ function createHost(out, opts = {}) {
     } else if (opts.quick) { // lobby, quick play: count down once enough players are in
       if (S.players.size < M.minPlayersToStart) S.lobbyT = null;
       else {
-        if (S.lobbyT === null) S.lobbyT = M.quickStartSeconds;
+        if (S.lobbyT === null) S.lobbyT = opts.lobbySeconds || M.quickStartSeconds;
         S.lobbyT -= dt;
         if (S.lobbyT <= 0) { S.lobbyT = null; startMatch(); }
       }

@@ -1,0 +1,190 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
+// 3D Brawl's computer players. Each bot plays like a real player connected to the host:
+// it moves itself and sends the host its position, aim, trigger and skill presses
+// (host.input), so the host's rules treat bots and people exactly the same.
+//
+// createBots(host, count) adds the bots to the match and returns
+//   think(dt)    every host tick, before host.tick: each bot decides what to do and sends it
+//   hear(events) the host's events (a charging Cow's push moves a bot, as it would a player)
+//
+// What a bot does, in order of importance: get out of the Fart Storm, step out of
+// someone else's gas, find food when low on gas, grab guns it hasn't got, and fight the
+// nearest player it can see: circling them at its gun's best range, leading its shots,
+// and using its animal's skill when it fits.
+
+const BOT_NAMES = ['Gassy Gus', 'Lady Puff', 'Captain Toot', 'Baron Bean', 'Miss Whiff', 'Old Rumble',
+                   'Tiny Toot', 'Duke Pong', 'Sir Stinks', 'Nana Breeze', 'Rocket Ron', 'Wind Wendy'];
+
+// Each gun's best fighting distance, and how far its shots go.
+const BOT_RANGE = GUNS.map(g => ({
+  best: g.rocket ? 380 : g.pellets > 1 ? 130 : g.delay < 0.1 ? 260 : 320,
+  reach: g.speed * (g.life || 1.2) * 0.85,
+}));
+
+function createBots(host, count) {
+  const S = host.state, WW = MULTIPLAYER.world.w, WH = MULTIPLAYER.world.h;
+  const bots = [], seen = new Map(); // seen: everyone's last spot and speed (for leading shots)
+
+  // different names, and animals other than yours where possible
+  const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+  const animals = ANIMALS.map((a, i) => i).filter(i => i !== myAnimal).sort(() => Math.random() - 0.5);
+  for (let i = 0; i < count; i++) {
+    const id = 'bot' + (i + 1);
+    host.addPlayer(id, names[i % names.length], animals[i % animals.length]);
+    bots.push({ id, x: 0, y: 0, sq: -1, aim: 0, fx: newFx(), skillSeq: 0, target: null, seeT: 0,
+                strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 1, err: 0, errT: 0, burstT: 0, gunT: 0, wander: null, wanderT: 0 });
+  }
+
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const nearest = (b, list, ok = () => true) => {
+    let best = null, bestD = Infinity;
+    for (const o of list) { const d = dist(b, o); if (d < bestD && ok(o)) { best = o; bestD = d; } }
+    return best;
+  };
+
+  // The player to fight: the nearest one it can see (not sneaking, not just respawned),
+  // sticking with its current target unless someone is a lot closer.
+  function pickTarget(b) {
+    let best = null, bestD = BRAWL.sight;
+    for (const o of S.players.values()) {
+      if (o.id === b.id || !o.alive || o.protect > 0 || o.fx.sneak > 0) continue;
+      const d = dist(b, o) * (o.id === b.target ? 0.75 : 1);
+      if (d < bestD) { best = o; bestD = d; }
+    }
+    if (!best || best.id !== b.target) b.seeT = 0; // a new target: it takes a moment to react
+    b.target = best ? best.id : null;
+    return best;
+  }
+
+  // The best gun it owns for this distance (and has the gas for).
+  function chooseGun(p, d) {
+    const can = i => p.owned[i] && p.gas >= GUNS[i].cost * 2;
+    if (d < 210 && can(2)) return 2;
+    if (d > 240 && d < 600 && can(3) && p.gas > 45) return 3;
+    if (can(1)) return 1;
+    return 0;
+  }
+
+  // Uses the animal's skill when it would help. Returns true if it did.
+  function useSkill(b, p, sk, foe, d) {
+    if (!sk || p.skillCd > 0 || b.fx.dash || b.fx.leap || S.phase !== 'play') return false;
+    const near = (list, r) => list.some(o => dist(b, o) < r);
+    let ok = false;
+    switch (sk.kind) {
+      case 'roll': case 'stampede': ok = foe && d < 260; break;
+      case 'stink': ok = foe && d < 170; break;
+      case 'nine': ok = foe && p.hp < 45; break;
+      case 'fetch': ok = p.gas < 60 && near([...S.foods, ...S.guns], sk.radius * 0.8); break;
+      case 'hibernate': ok = p.hp < 35; break;
+      case 'leap': ok = foe && d > 120 && d < sk.range; break;
+      case 'bamboo': ok = foe && p.gas < 30; break;
+      case 'sneak': ok = foe && p.hp < 40; break;
+      case 'carrot': ok = foe && d > 100 && d < sk.range; break;
+    }
+    if (!ok || Math.random() > 0.05) return false; // (not instantly: like a person deciding)
+    // the moves start on the bot's side straight away, as they do for a player (see client.js)
+    if (sk.kind === 'roll' || sk.kind === 'stampede') {
+      b.fx.dash = { t: sk.dur, puffT: 0, kind: sk.kind, hit: new Set(), dx: (foe.x - b.x) / (d || 1), dy: (foe.y - b.y) / (d || 1) };
+    } else if (sk.kind === 'leap') b.fx.leap = startLeap(sk, b.x, b.y, foe.x, foe.y, WW, WH);
+    else if (sk.kind === 'hibernate') b.fx.hib = sk.dur;
+    else if (sk.kind === 'bamboo') b.fx.free = sk.dur;
+    b.skillSeq++;
+    return true;
+  }
+
+  function thinkOne(b, dt) {
+    const p = S.players.get(b.id);
+    if (!p) return;
+    if (p.spawnSeq !== b.sq) { b.x = p.x; b.y = p.y; b.sq = p.spawnSeq; b.fx = newFx(); b.target = null; } // (re)spawned
+    tickFx(b.fx, dt);
+    const send = (extra = {}) => host.input(b.id, { x: r1(b.x), y: r1(b.y), aim: b.aim, fire: false, gun: p.gun,
+                                                    tx: b.x, ty: b.y, sq: b.sq, sk: b.skillSeq, ...extra });
+    if (!p.alive) return send();
+
+    const playing = S.phase === 'play';
+    const foe = playing ? pickTarget(b) : null;
+    const d = foe ? dist(b, foe) : Infinity;
+    b.seeT += dt;
+
+    // ---------- where to go ----------
+    let gx = 0, gy = 0;
+    const toward = (x, y, w) => { const dx = x - b.x, dy = y - b.y, l = Math.hypot(dx, dy) || 1; gx += dx / l * w; gy += dy / l * w; };
+    const st = S.storm;
+    if (st) { // the Fart Storm: get inside, and don't hang around near its edge
+      const ds = Math.hypot(b.x - st.x, b.y - st.y);
+      if (ds > st.r - 90) toward(st.x, st.y, ds > st.r ? 4 : 2);
+    }
+    const gas = strongestCloud(b.x, b.y, PLAYER.radius + 24, S.clouds, c => c.owner === b.id);
+    if (gas) toward(b.x * 2 - gas.x, b.y * 2 - gas.y, 2.5); // step out of other players' farts
+    if (p.gas < 35) { const f = nearest(b, S.foods); if (f) toward(f.x, f.y, 2); }
+    const g = nearest(b, S.guns, o => !p.owned[o.g] && dist(b, o) < 500);
+    if (g && playing) toward(g.x, g.y, 1.6);
+    if (foe) {
+      const best = BOT_RANGE[p.gun].best, retreat = p.hp < 30 && p.fx.sneak > 0;
+      const radial = retreat ? -1.5 : d > best + 40 ? 1.2 : d < best - 40 ? -1 : 0;
+      toward(foe.x, foe.y, radial);
+      const tx = -(foe.y - b.y) / (d || 1), ty = (foe.x - b.x) / (d || 1); // circling round them
+      gx += tx * 0.9 * b.strafe; gy += ty * 0.9 * b.strafe;
+      if ((b.strafeT -= dt) <= 0) { b.strafe *= -1; b.strafeT = 0.8 + Math.random() * 1.8; }
+    } else {
+      b.wanderT -= dt;
+      if (!b.wander || b.wanderT <= 0 || dist(b, b.wander) < 40) { b.wander = safeSpot(st, WW, WH, 120); b.wanderT = 3 + Math.random() * 3; }
+      toward(b.wander.x, b.wander.y, playing ? 1 : 0.5);
+    }
+    for (const o of S.players.values()) { // don't stand on top of each other
+      if (o.id !== b.id && o.alive && dist(b, o) < 44) toward(b.x * 2 - o.x, b.y * 2 - o.y, 1.2);
+    }
+    const len = Math.hypot(gx, gy);
+    if (len > 1) { gx /= len; gy /= len; }
+
+    // ---------- moving (a skill move takes over, as it does for players) ----------
+    const sk = skillOf(p.animal);
+    const speed = PLAYER.speed * BRAWL.botSpeed;
+    if (b.fx.dash) { dashStep(b.fx.dash, b, sk, dt, WW, WH, null); if (b.fx.dash.t <= 0) b.fx.dash = null; }
+    else if (b.fx.leap) { leapStep(b.fx.leap, b, dt); if (b.fx.leap.t <= 0) b.fx.leap = null; }
+    else if (!(b.fx.hib > 0)) moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
+
+    // ---------- aiming and shooting ----------
+    let tx = b.x + Math.cos(b.aim) * 300, ty = b.y + Math.sin(b.aim) * 300, fire = false, gun = p.gun;
+    if (foe) {
+      if ((b.gunT -= dt) <= 0) { b.gunT = 0.6; gun = chooseGun(p, d); }
+      // lead the shot: aim where they'll be when the fart gets there
+      const v = seen.get(foe.id) || { vx: 0, vy: 0 }, time = d / GUNS[gun].speed;
+      tx = foe.x + v.vx * time; ty = foe.y + v.vy * time;
+      if ((b.errT -= dt) <= 0) { b.err = (Math.random() * 2 - 1) * BRAWL.aimError; b.errT = 0.3 + Math.random() * 0.5; }
+      b.aim = turnToward(b.aim, Math.atan2(ty - b.y, tx - b.x) + b.err, dt, 9);
+      const lined = Math.abs(angleGap(b.aim, Math.atan2(ty - b.y, tx - b.x))) < 0.35;
+      b.burstT = (b.burstT + dt) % 1.5; // the SMG fires in bursts (1 s on, 0.5 s off) to save gas
+      fire = b.seeT > BRAWL.reaction && lined && d < BOT_RANGE[gun].reach && !(b.fx.hib > 0) && (gun !== 1 || b.burstT < 1);
+      useSkill(b, p, sk, foe, d);
+    } else if (len > 0.1) b.aim = turnToward(b.aim, Math.atan2(gy, gx), dt, 6);
+
+    const extra = { aim: Math.round(b.aim * 100) / 100, fire, gun, tx: Math.round(tx), ty: Math.round(ty) };
+    if (b.fx.leap) { extra.lx = Math.round(b.fx.leap.x1); extra.ly = Math.round(b.fx.leap.y1); } // where it'll land
+    if (!foe && sk && sk.kind !== 'leap') useSkill(b, p, sk, null, Infinity); // (Dog's fetch, Bear's nap...)
+    send(extra);
+  }
+
+  function think(dt) {
+    if (dt <= 0) return;
+    for (const o of S.players.values()) { // how fast everyone is moving (for leading shots)
+      const s = seen.get(o.id);
+      if (!s) { seen.set(o.id, { x: o.x, y: o.y, vx: 0, vy: 0 }); continue; }
+      const k = Math.min(1, dt * 6);
+      s.vx += ((o.x - s.x) / dt - s.vx) * k; s.vy += ((o.y - s.y) / dt - s.vy) * k;
+      if (Math.hypot(o.x - s.x, o.y - s.y) > 200) { s.vx = 0; s.vy = 0; } // respawned: not really that fast
+      s.x = o.x; s.y = o.y;
+    }
+    for (const b of bots) thinkOne(b, dt);
+  }
+
+  function hear(events) {
+    for (const e of events) {
+      if (!e || e.k !== 'push') continue;
+      const b = bots.find(q => q.id === e.v);
+      if (b && Number.isFinite(e.dx) && Number.isFinite(e.dy)) moveBy(b, e.dx, e.dy, WW, WH);
+    }
+  }
+
+  return { think, hear, bots };
+}

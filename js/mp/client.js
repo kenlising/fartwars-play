@@ -36,6 +36,8 @@ const mp = {
   sendT: 0,
   lastOtherShot: 0,
   rejoinT: 0,
+  view3d: null,     // 3D Brawl: the 3D view (view3d/view.js) drawing the match instead of the 2D arena
+  bots: null,       // 3D Brawl: the computer players (brawl/bots.js)
 };
 
 // ---------- the host's match clock ----------
@@ -81,6 +83,8 @@ function mpStart(mode) {
   skillPressed = false;
   mp.status = 'connecting';
   mp.statusText = 'Connecting…';
+  mp.view3d = null; mp.bots = null; // (3D Brawl's, brawl/brawl.js)
+  if (mode.type === 'bots') return; // 3D Brawl: no one to connect to, it hosts its own match (brawl/brawl.js)
 
   net.join(mode, { t: 'hello', name: playerName, an: myAnimal }, {
     status: text => { mp.statusText = text; },
@@ -127,14 +131,17 @@ function mpLeave() {
   net.leave();
   mp.host = null;
   mp.status = 'idle';
-  state = 'mpmenu';
+  const brawl = !!mp.view3d || (mp.mode && mp.mode.type === 'bots');
+  state = brawl ? 'menu' : 'mpmenu'; // 3D Brawl started from the main menu
+  if (mp.view3d) mp.view3d.show(false);
+  mp.view3d = null; mp.bots = null;
   releaseAll();
   clearWorld();
 }
 
 addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (state === 'mp') mpLeave();
+  if (state === 'mp') mpLeave(); // (3D Brawl: back to the main menu)
   else if (state === 'mpmenu') state = 'menu';
 });
 
@@ -168,7 +175,9 @@ function mpUpdate(dt) {
     tx = me.x + Math.cos(aim) * 300; ty = me.y + Math.sin(aim) * 300;
     firing = false;
   } else {
-    tx = mouse.x / viewZoom() + mp.camX; ty = mouse.y / viewZoom() + mp.camY;
+    // the arena spot under the mouse (in 3D Brawl, found through the 3D camera)
+    const at = mp.view3d ? mp.view3d.pick(mouse.x, mouse.y) : { x: mouse.x / viewZoom() + mp.camX, y: mouse.y / viewZoom() + mp.camY };
+    tx = at.x; ty = at.y;
     aim = Math.atan2(ty - me.y, tx - me.x);
     firing = mouse.down || keys[' '];
   }

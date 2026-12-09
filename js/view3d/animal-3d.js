@@ -1,0 +1,324 @@
+// Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
+// The animals and their fart guns in 3D, built from simple shapes like modelling clay
+// (no model files). Colours come from ANIMALS and GUNS in config.js, so they match the 2D game.
+//
+// buildAnimal(index) -> a model; animateAnimal(model, look, dt) poses it every frame.
+// Sizes are in arena units (a player's radius is 16). Models face +x; kit.js's yaw() turns them.
+
+// ---------- shared parts ----------
+
+// Two eyes on the front of the head. white: white eyeballs (for dark faces).
+function eyes3d(head, { x = 8.6, y = 2.5, apart = 4.6, size = 2.1, white = false, pupil = '#111111' } = {}) {
+  const g = new THREE.Group();
+  head.add(g);
+  for (const s of [-1, 1]) {
+    if (white) part(g, sphereGeo(10), mat('#ffffff'), x - 0.6, y, s * apart, size * 1.45);
+    part(g, sphereGeo(10), mat(pupil), x + (white ? 0.5 : 0), y, s * apart, size);
+    part(g, sphereGeo(6), mat('#ffffff'), x + size * 0.75, y + size * 0.45, s * apart - size * 0.3, size * 0.35);
+  }
+  return g;
+}
+
+// Cone ears (pointy), each tilted outwards. inner: a paler cone in front.
+function pointyEars(head, color, { x = 1, y = 10.5, z = 5.5, w = 4.2, h = 8.5, tilt = 0.35, inner = null, tip = null } = {}) {
+  for (const s of [-1, 1]) {
+    const e = part(head, coneGeo(), mat(color), x, y, s * z, w, h, w * 0.7);
+    e.rotation.x = s * tilt;
+    if (inner) { const i = part(head, coneGeo(), mat(inner), x + 1.1, y - 0.6, s * z * 0.97, w * 0.55, h * 0.7, w * 0.35); i.rotation.x = s * tilt; }
+    if (tip) { const t = part(head, coneGeo(), mat(tip), x, y + h * 0.3, s * (z + Math.sin(tilt) * h * 0.3), w * 0.45, h * 0.4, w * 0.35); t.rotation.x = s * tilt; }
+  }
+}
+
+// Round ears (bear, panda). inner: the colour inside them.
+function roundEars(head, color, inner, { y = 8.5, z = 7, r = 3.8 } = {}) {
+  for (const s of [-1, 1]) {
+    part(head, sphereGeo(10), mat(color), -1, y, s * z, r, r, r * 0.7);
+    if (inner) part(head, sphereGeo(8), mat(inner), 0.4, y, s * z, r * 0.55, r * 0.55, r * 0.35);
+  }
+}
+
+// A snout sticking out of the face: a squashed ball, with a nose on the end.
+function snout3d(head, color, { x = 9.5, y = -2.5, sx = 5, sy = 4, sz = 5.5, nose = '#111111', noseR = 1.8 } = {}) {
+  part(head, sphereGeo(12), mat(color), x, y, 0, sx, sy, sz);
+  if (nose) part(head, sphereGeo(8), mat(nose), x + sx * 0.92, y + sy * 0.45, 0, noseR, noseR * 0.8, noseR * 1.2);
+}
+
+// ---------- each animal's own parts (3D versions of ANIMAL_PARTS in art/animals.js) ----------
+// k: { head, torso (the spinning body group), tail (a group at the back), fur, dark, light }
+// Each returns the eyes (so they can blink).
+const ANIMAL_3D = {
+  pig(k) {
+    const snout = part(k.head, cylGeo(1, 14), mat(k.dark), 10.8, -1.6, 0, 4.2, 3.2, 3.6);
+    snout.rotation.z = Math.PI / 2;
+    for (const s of [-1, 1]) part(k.head, sphereGeo(6), mat('#8a3a55'), 12.4, -1.4, s * 1.5, 0.8, 1.1, 0.8);
+    for (const s of [-1, 1]) { // floppy triangle ears, folded forwards
+      const e = part(k.head, coneGeo(3), mat(k.dark), 2.5, 9, s * 6, 3.6, 6, 2);
+      e.rotation.z = -0.7; e.rotation.x = s * 0.35;
+    }
+    const curl = part(k.tail, torusGeo(Math.PI * 1.6, 0.32), mat(k.fur), -1.5, 2, 0, 2.8);
+    curl.rotation.y = Math.PI / 2;
+    return eyes3d(k.head, { y: 3.2 });
+  },
+  skunk(k) {
+    part(k.torso, sphereGeo(), mat(k.light), -1, 11.2, 0, 13, 2.6, 3.4);   // white stripe down the back
+    part(k.head, sphereGeo(10), mat(k.light), 4, 8.5, 0, 6, 3, 1.6);       // ...and up the head
+    pointyEars(k.head, k.fur, { inner: k.light, w: 3.6, h: 6, y: 9.5 });
+    part(k.head, sphereGeo(8), mat('#f08aa5'), 11.2, -1, 0, 1.5, 1.2, 1.7);
+    part(k.tail, sphereGeo(), mat(k.fur), -5, 11, 0, 6, 12, 7);             // big fluffy tail, standing up
+    part(k.tail, sphereGeo(), mat(k.light), -6.5, 14, 0, 3, 10, 3.6);
+    return eyes3d(k.head, { white: true, y: 2 });
+  },
+  cat(k) {
+    pointyEars(k.head, k.fur, { inner: k.light });
+    const nose = part(k.head, coneGeo(3), mat('#e0607e'), 11, 0, 0, 1.4, 1.6, 1.4);
+    nose.rotation.z = Math.PI;
+    for (const s of [-1, 1]) for (const tilt of [-0.15, 0.15]) { // whiskers
+      const w = part(k.head, cylGeo(1, 4), mat('#333333'), 10, -1.5, s * 6, 0.15, 7, 0.15);
+      w.rotation.x = s * (Math.PI / 2 - 0.2); w.rotation.z = tilt;
+    }
+    const t = part(k.tail, capsuleGeo(), mat(k.fur), -3, 9, 0, 1.8, 4.2, 1.8);
+    t.rotation.z = 0.55;
+    return eyes3d(k.head, { y: 2.6 });
+  },
+  dog(k) {
+    snout3d(k.head, k.light, { sx: 5.5, sy: 4.2 });
+    for (const s of [-1, 1]) { // floppy ears hanging down the sides
+      const e = part(k.head, sphereGeo(10), mat(k.dark), 0, 3, s * 10.2, 2.2, 7, 3.8);
+      e.rotation.x = s * 0.25;
+    }
+    const t = part(k.tail, capsuleGeo(), mat(k.fur), -2, 6, 0, 1.8, 3.2, 1.8);
+    t.rotation.z = 0.8;
+    return eyes3d(k.head, { y: 3.4 });
+  },
+  bear(k) {
+    roundEars(k.head, k.fur, k.dark);
+    snout3d(k.head, k.light);
+    part(k.tail, sphereGeo(8), mat(k.fur), 0, 2, 0, 3.2);
+    return eyes3d(k.head, { y: 3.2 });
+  },
+  frog(k) {
+    for (const s of [-1, 1]) part(k.head, sphereGeo(12), mat(k.fur), 4, 8, s * 5.2, 4.2);   // eye bumps on top
+    const mouth = part(k.head, torusGeo(Math.PI, 0.12), mat(k.dark), 8.6, -1, 0, 7.5);
+    mouth.rotation.set(0, Math.PI / 2, Math.PI);
+    return eyes3d(k.head, { x: 6.6, y: 9, apart: 5.2, size: 2.2, white: true });
+  },
+  panda(k) {
+    part(k.torso, sphereGeo(), mat(k.dark), 4, 0.5, 0, 6.5, 12.9, 13.4); // the black band over its shoulders
+    roundEars(k.head, k.dark, null);
+    for (const s of [-1, 1]) { // the black eye patches
+      const p = part(k.head, sphereGeo(10), mat(k.dark), 8.6, 2.2, s * 4.4, 1.6, 3.4, 2.6);
+      p.rotation.x = s * -0.5;
+    }
+    part(k.head, sphereGeo(8), mat(k.dark), 11.4, -1.6, 0, 1.6, 1.2, 2);
+    part(k.tail, sphereGeo(8), mat(k.light), 0, 2, 0, 3);
+    return eyes3d(k.head, { x: 9.8, y: 2.4, apart: 4.4, size: 1.1, pupil: '#ffffff' });
+  },
+  fox(k) {
+    pointyEars(k.head, k.fur, { w: 5, h: 11, y: 12, tilt: 0.3, tip: k.dark });
+    part(k.head, sphereGeo(12), mat(k.light), 6, -3.5, 0, 6, 4.5, 8.5);     // white cheeks
+    const snout = part(k.head, coneGeo(12), mat(k.light), 12, -2.5, 0, 4, 8, 4);
+    snout.rotation.z = -Math.PI / 2;
+    part(k.head, sphereGeo(8), mat('#111111'), 16, -2.4, 0, 1.6);
+    const t = part(k.tail, sphereGeo(), mat(k.fur), -8, 5, 0, 11, 5.5, 5.5); // big bushy tail
+    t.rotation.z = 0.35;
+    part(k.tail, sphereGeo(10), mat(k.light), -17.5, 8.6, 0, 4.2);
+    return eyes3d(k.head, { y: 3.4 });
+  },
+  bunny(k) {
+    for (const s of [-1, 1]) { // long ears
+      const e = part(k.head, capsuleGeo(), mat(k.fur), -1, 16, s * 4, 2.2, 5.5, 1.4);
+      e.rotation.x = s * 0.18;
+      const i = part(k.head, capsuleGeo(), mat(k.light), -0.1, 16, s * 4.1, 1.1, 4.2, 0.8);
+      i.rotation.x = s * 0.18;
+    }
+    part(k.head, sphereGeo(8), mat(k.light), 11, 0, 0, 1.4, 1.1, 1.6);
+    part(k.head, boxGeo(), mat('#ffffff'), 10.2, -4.3, 0, 0.8, 2.6, 2.6); // buck teeth
+    part(k.tail, sphereGeo(10), mat('#ffffff'), 0, 3, 0, 4);
+    return eyes3d(k.head, { y: 3 });
+  },
+  cow(k) {
+    for (const [x, y, z, s] of [[-4, 6, 8, 5], [5, 4, -9, 4], [-8, -2, -8, 4.5], [2, 9, 2, 3.5]]) {
+      part(k.torso, sphereGeo(10), mat(k.dark), x, y, z, s, s * 0.8, s * 0.8); // spots (poking out of the body)
+    }
+    for (const s of [-1, 1]) {
+      const h = part(k.head, coneGeo(8), mat('#efe2b8'), 0, 10, s * 5.5, 1.6, 5.5, 1.6);  // horns
+      h.rotation.x = s * 0.5;
+      part(k.head, sphereGeo(8), mat(k.fur), -1, 5, s * 11, 2.5, 1.8, 4);                 // ears
+    }
+    part(k.head, sphereGeo(10), mat(k.dark), 3, 5, 7.5, 3, 3, 2);
+    snout3d(k.head, k.light, { x: 9.5, y: -3.6, sx: 5, sy: 4.6, sz: 7, nose: null });
+    for (const s of [-1, 1]) part(k.head, sphereGeo(6), mat('#8a3a55'), 14.2, -2.4, s * 2.4, 0.8, 1.2, 1);
+    const t = part(k.tail, capsuleGeo(), mat(k.fur), -2, -2, 0, 0.8, 4, 0.8);
+    t.rotation.z = -0.35;
+    part(k.tail, sphereGeo(8), mat(k.dark), -4.5, -8, 0, 1.6, 2.4, 1.6);
+    return eyes3d(k.head, { white: true, y: 2.8 });
+  },
+};
+
+// ---------- guns (3D versions of art/gun-art.js), pointing along +x, muzzle near x = 24 ----------
+function buildGun(i) {
+  const g = new THREE.Group(), color = (GUNS[i] || GUNS[0]).color;
+  const metal = mat('#8a8f99'), wood = mat('#7a5a30'), main = mat(color);
+  const tube = (m, x, y, z, r, len, top = 1) => { const t = part(g, cylGeo(top), m, x, y, z, r, len, r); t.rotation.z = -Math.PI / 2; return t; };
+  if (i === 1) {        // SMG: a long box, a magazine and a thin barrel
+    part(g, boxGeo(), main, 7, 0, 0, 14, 5, 4);
+    part(g, boxGeo(), metal, 8, -5, 0, 3, 6, 2.6).rotation.z = 0.2;
+    tube(metal, 19, 1, 0, 1.3, 9);
+    part(g, boxGeo(), main, -1, -2, 0, 4, 6, 3);
+  } else if (i === 2) { // shotgun: two fat barrels over a wooden pump
+    for (const z of [-1.7, 1.7]) tube(metal, 13, 1.5, z, 1.7, 20);
+    part(g, boxGeo(), wood, 9, -1.6, 0, 9, 3, 4.6);
+    tube(main, 1, 0, 0, 3.6, 8);
+    part(g, boxGeo(), wood, -4, -2.5, 0, 6, 4, 3);
+  } else if (i === 3) { // Fartzooka: a big tube on the shoulder with a flared end
+    tube(main, 8, 3, 0, 4.6, 26);
+    tube(main, 22, 3, 0, 6.5, 4, 0.7).rotation.z = Math.PI / 2;
+    part(g, boxGeo(), wood, 6, -3, 0, 3, 7, 3);
+    part(g, boxGeo(), metal, 6, 8.5, 0, 4, 2, 1.5);
+  } else {              // pistol: a gas tank with a short nozzle
+    tube(main, 5, 0, 0, 3.6, 9);
+    tube(metal, 13.5, 0.5, 0, 1.5, 9);
+    tube(metal, 18.6, 0.5, 0, 2.6, 2, 0.6);
+    part(g, boxGeo(), main, 2.5, -4.5, 0, 3, 6, 2.6).rotation.z = -0.25;
+  }
+  return g;
+}
+
+// ---------- a whole animal ----------
+
+// Animals are drawn a bit bigger than their real size (radius 16) so they're easy to see.
+// (Only the picture: shots hit at the same distance as ever.)
+const MODEL_SCALE = 1.35;
+
+// Returns { root (put it on the map), ...the parts animateAnimal moves }.
+function buildAnimal(index) {
+  const a = ANIMALS[index] || ANIMALS[0];
+  const root = new THREE.Group();          // stands on the ground at the player's spot
+  root.scale.setScalar(MODEL_SCALE);
+  const shadow = blobShadow(root, 17);
+  const ring = part(root, ringGeo(0.82), mat('#ffffff', { opacity: 0.85 }), 0, 0.8, 0, 21, 21, 1); // the player's colour
+  ring.rotation.x = -Math.PI / 2;
+  const body = new THREE.Group();          // turned to face the way it walks; lifted in a leap
+  root.add(body);
+  const torso = new THREE.Group();         // spins when the Pig rolls; squashes when the Bear naps
+  torso.position.y = 16;
+  body.add(torso);
+
+  const frog = a.id === 'frog';
+  part(torso, sphereGeo(20), mat(a.fur), 0, 0, 0, 15, frog ? 10.5 : 12.5, 13);
+  const belly = part(torso, sphereGeo(16), mat(a.light), 3.5, -3, 0, 11, 9, 10.5);
+  const legs = [];
+  for (const [lx, lz] of [[8, 7], [8, -7], [-8, 7], [-8, -7]]) {
+    const leg = new THREE.Group();
+    leg.position.set(lx, -7, lz);
+    torso.add(leg);
+    const color = a.id === 'panda' ? a.dark : a.fur;
+    part(leg, capsuleGeo(), mat(color), 0, -3, 0, frog && lx < 0 ? 4.2 : 3.2, 2.2, 3.2);
+    legs.push(leg);
+  }
+  const head = new THREE.Group();          // turns towards where the player aims
+  head.position.set(12, frog ? 6 : 9.5, 0);
+  torso.add(head);
+  part(head, sphereGeo(20), mat(a.fur), 0, 0, 0, 11, frog ? 9 : 10.5, 11);
+  const tail = new THREE.Group();
+  tail.position.set(-14, 2, 0);
+  torso.add(tail);
+  const eyesGroup = (ANIMAL_3D[a.id] || ANIMAL_3D.pig)({ head, torso, tail, fur: a.fur, dark: a.dark, light: a.light });
+
+  // the gun: on its own pivot so it points where you aim, whichever way the body faces
+  const gunPivot = new THREE.Group();
+  gunPivot.position.y = 15;
+  body.add(gunPivot);
+
+  // skill looks: Nine Lives halo, Hibernate bubble, Bamboo Bloat glow
+  const halo = part(body, torusGeo(Math.PI * 2, 0.18), mat('#ffd54f', { emissive: '#7a5a00' }), 10, 42, 0, 8, 8, 8);
+  halo.rotation.x = Math.PI / 2;
+  const bubble = part(torso, sphereGeo(16), mat('#78a0ff', { opacity: 0.3 }), 0, 0, 0, 24);
+  const glowRing = part(root, ringGeo(0.7), mat('#7bd36a', { opacity: 0.6 }), 0, 1, 0, 26, 26, 1);
+  glowRing.rotation.x = -Math.PI / 2;
+
+  const model = { root, body, torso, head, tail, legs, belly, eyes: eyesGroup, gunPivot, gun: null, gunIndex: -1,
+                  shadow, ring, halo, bubble, glowRing, animal: index, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
+                  ringColor: null };
+  setModelGun(model, 0);
+  return model;
+}
+
+function setModelGun(m, i) {
+  if (m.gunIndex === i) return;
+  if (m.gun) m.gunPivot.remove(m.gun);
+  m.gun = buildGun(i);
+  m.gun.position.set(3, 0, 10); // held at its right side
+  m.gunPivot.add(m.gun);
+  m.gunIndex = i;
+  m.look = null; // (the new gun needs the current look too)
+}
+
+// Switches every part between its own colours, see-through (a sneaking Fox) and flashing (hurt).
+const lookMats = new Map();
+function setModelLook(m, look) {
+  if (m.look === look) return;
+  m.look = look;
+  m.body.traverse(o => {
+    if (!o.isMesh || o === m.bubble) return;
+    const base = o.userData.base || (o.userData.base = o.material);
+    if (look === 'normal') { o.material = base; return; }
+    const key = look + base.uuid;
+    let v = lookMats.get(key);
+    if (!v) {
+      v = base.clone();
+      if (look === 'ghost') { v.transparent = true; v.opacity = 0.35; v.depthWrite = false; }
+      else v.emissive = new THREE.Color('#ff6060');
+      lookMats.set(key, v);
+    }
+    o.material = v;
+  });
+}
+
+// Poses model `m` for this frame. s: { x, y, facing, aim, gun, speed (how fast it moved),
+//   lift, spin, bits (FX_BITS), ghost, hidden, blink (spawn protection), gas (0-1), hurt, color }
+function animateAnimal(m, s, dt) {
+  const t = performance.now() / 1000;
+  m.root.visible = !s.hidden && !(s.blink && (t * 8 | 0) % 2);
+  if (!m.root.visible) return;
+  m.root.position.set(s.x, 0, s.y);
+  m.body.rotation.y = yaw(s.facing);
+  m.body.position.y = s.lift;
+  m.shadow.scale.setScalar(17 * Math.max(0.4, 1 - s.lift / 110));
+  if (s.color !== m.ringColor) { m.ringColor = s.color; m.ring.material = mat(s.color || '#ffffff', { opacity: 0.85 }); }
+  m.ring.visible = !!s.color && !s.ghost;
+
+  // the head turns towards the aim (as far as a neck can), and the gun points right at it
+  const turn = Math.atan2(Math.sin(s.aim - s.facing), Math.cos(s.aim - s.facing));
+  m.head.rotation.y = -clamp(turn, -1.1, 1.1);
+  m.gunPivot.rotation.y = -turn;
+  setModelGun(m, s.gun);
+
+  // walking: legs swing and the body bobs, faster the faster it goes
+  const move = Math.min(1, s.speed / PLAYER.speed);
+  m.walk += s.speed * dt * 0.09;
+  m.legs.forEach((leg, i) => { leg.rotation.z = Math.sin(m.walk + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 * move; });
+  const napping = !!(s.bits & FX_BITS.hib);
+  m.torso.position.y = (napping ? 11 : 16) + Math.abs(Math.sin(m.walk)) * 1.6 * move;
+  m.torso.scale.set(1, napping ? 0.75 : 1, 1);
+  m.torso.rotation.z = -s.spin; // the Pig rolling forwards
+  m.legs.forEach(leg => { leg.visible = !napping; });
+  m.tail.rotation.y = Math.sin(t * (move > 0.1 ? 14 : 5)) * 0.45;
+
+  // a full tank of gas makes a round tummy
+  const tummy = 0.82 + 0.36 * s.gas;
+  m.belly.scale.set(11 * tummy, 9 * tummy, 10.5 * tummy);
+
+  // blinking now and then
+  m.blinkT -= dt;
+  if (m.blinkT < -0.12) m.blinkT = 2 + Math.random() * 3;
+  m.eyes.scale.y = m.blinkT < 0 || napping ? 0.15 : 1;
+
+  // skill looks
+  m.halo.visible = !!(s.bits & FX_BITS.nine);
+  m.halo.rotation.z = t * 2;
+  m.bubble.visible = napping;
+  m.glowRing.visible = !!(s.bits & FX_BITS.free);
+  m.glowRing.material.opacity = 0.4 + 0.3 * Math.sin(t * 8);
+  setModelLook(m, s.ghost ? 'ghost' : s.hurt ? 'hurt' : 'normal');
+}

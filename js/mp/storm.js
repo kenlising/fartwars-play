@@ -91,11 +91,12 @@ function stormRumble() {
 }
 
 // You're in the gas: a warning, and an arrow from you to the safe circle.
-function drawStormWarning(st, me, camX, camY) {
-  const z = viewZoom(), sx = (me.x - camX) * z, sy = (me.y - camY) * z;
+// toScreen(x, y): where an arena spot is on screen (mp/draw.js's mpScreen: the 2D or 3D camera).
+function drawStormWarning(st, me, toScreen) {
   const a = Math.atan2(st[1] - me.y, st[0] - me.x);
+  const from = toScreen(me.x, me.y), to = toScreen(me.x + Math.cos(a) * 60, me.y + Math.sin(a) * 60);
   ctx.save();
-  ctx.translate(sx + Math.cos(a) * 60 * z, sy + Math.sin(a) * 60 * z); ctx.rotate(a);
+  ctx.translate(to.x, to.y); ctx.rotate(Math.atan2(to.y - from.y, to.x - from.x));
   tri(16, 0, -10, -12, -10, 12, '#c8e65a');
   ctx.restore();
   const blink = (performance.now() / 300 | 0) % 2;

@@ -136,12 +136,15 @@ function touchAim(px, py, targets, speed = 900) {
 
 // The two sticks (always shown on touch screens while playing), and a marker on the
 // auto-aim target. camX/camY: where the camera is.
-function drawTouchControls(camX, camY) {
+// toScreen(x, y): where an arena spot is on screen, if not the 2D camera (camX, camY) (3D Brawl).
+function drawTouchControls(camX, camY, toScreen = null) {
   if (!touchMode || !['play', 'mp', 'swarm'].includes(state)) return;
   if (touch.target) { // a spinning crosshair on whoever you're auto-aiming at
     const z = viewZoom(), t = performance.now() / 300;
+    const at = toScreen ? toScreen(touch.target.x, touch.target.y)
+      : { x: (touch.target.x - camX) * z, y: (touch.target.y - camY) * z, s: z };
     ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc((touch.target.x - camX) * z, (touch.target.y - camY) * z, 26 * z, t, t + Math.PI * 1.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(at.x, at.y, Math.max(14, 26 * at.s), t, t + Math.PI * 1.5); ctx.stroke();
   }
   const R = stickR(), gunColor = GUNS[(player && player.gun) || 0].color;
   for (const [s, c, isFire] of [[touch.move, moveStickPos(), false], [touch.aim, fireStickPos(), true]]) {

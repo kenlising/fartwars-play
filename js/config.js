@@ -185,6 +185,17 @@ const MULTIPLAYER = {
   peerPrefix: 'fartwars-play-', // matchmaking names on the free PeerJS server
 };
 
+// 3D Brawl: a battle royale against computer players, drawn in 3D (js/brawl/, js/view3d/).
+// The match itself runs on the multiplayer rules above (host.js), in your own browser.
+const BRAWL = {
+  bots: 5,              // computer players you fight
+  lobbySeconds: 8,      // between matches: time to change animal before the next one
+  botSpeed: 0.9,        // bots walk at this share of your speed
+  aimError: 0.14,       // how far off a bot's aim can wander (radians)
+  reaction: 0.35,       // seconds before a bot starts shooting at someone it just spotted
+  sight: 700,           // how far bots can see
+};
+
 // The Fart Storm: gas closing in during a multiplayer match (js/mp/storm.js).
 const STORM = {
   startAfter: 40,   // seconds into the match before it starts closing in

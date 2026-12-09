@@ -7,13 +7,15 @@ https://kenlising.github.io/fartwars-play/
 - **Bean Swarm**: an arcade shooter. Angry beans, chilis and broccoli fly in, line up and dive at
   you while you slide along the bottom farting upwards. Three lives; power-ups drop from divers.
   Your animal's skill unlocks at wave 2, and the SMG, Shotgun and Fartzooka at waves 3, 4 and 6.
+- **3D Brawl**: the battle royale against 5 computer players, drawn in 3D. Works offline, with
+  nothing sent over the internet. The rules are the multiplayer ones; only the picture is 3D.
 - **10 animals to play as**, each with its own skill (E, Shift, right-click, or the skill button).
 - **Multiplayer**: a 3-minute battle royale for up to 10 players. A kill is worth 1 point,
   and helping with a kill (an assist) is worth 0.5. After 40 seconds the **Fart Storm** closes in:
   a wall of gas that hurts anyone outside the shrinking safe circle.
 
 No build step and no installs: open `index.html` in a browser to play Classic.
-Multiplayer needs the page served over the web (for example on GitHub Pages).
+Multiplayer and 3D Brawl need the page served over the web (for example on GitHub Pages).
 
 ## Where things are
 
@@ -36,6 +38,8 @@ written once.
 | `js/swarm/` | Bean Swarm: the foes, their flight paths and formation (`foes.js`), the game (`game.js`), animal skills reworked for it (`skills.js`), drawing and taps (`draw.js`) |
 | `js/classic/` | Classic mode: the game flow (`game.js`), you, guns, enemies, items, skills, HUD and drawing |
 | `js/mp/` | Multiplayer (below) |
+| `js/brawl/` | 3D Brawl: starting it and drawing its labels (`brawl.js`), the computer players (`bots.js`) |
+| `js/view3d/` | The 3D picture (below) |
 
 ### Shared building blocks (`js/shared/`)
 
@@ -63,7 +67,23 @@ written once.
 | `draw.js` | Draws the arena, players, scoreboard and results |
 | `screens.js` | The multiplayer menu and the room lobby |
 
-`js/vendor/` holds the PeerJS library that multiplayer uses (see its README).
+`js/vendor/` holds the PeerJS library that multiplayer uses, and the Three.js 3D library (see its README).
+
+### 3D Brawl and the 3D view (`js/brawl/`, `js/view3d/`)
+
+The trick: **the game itself is still 2D**. 3D Brawl is a multiplayer match hosted in your own
+browser (by `host.js`'s rules), with bots instead of people. Each bot moves itself and sends its
+controls to the host, just as a connected player would. The 3D is a picture drawn on a second
+canvas underneath the normal one, which stays on top for the HUD, the buttons and every tap.
+Each frame the view copies the flat game across: a player's 3D spot is (x, height of a hop, y)
+and its turn is the way it faces. Height is only for show.
+
+| File | What it does |
+|---|---|
+| `kit.js` | Loads Three.js (only when 3D Brawl starts), shared materials and shapes, emoji pictures |
+| `animal-3d.js` | The 10 animals and 4 guns built from spheres, cones and capsules (no model files), and animating them: walking, wagging, blinking, a tummy that grows with gas, rolls, leaps, naps and sneaking |
+| `arena-3d.js` | The mown field, fence, trees, barn, sky and lights, and the Fart Storm's wall of gas |
+| `view.js` | The camera (behind and above you, gliding after you), copying players, shots, gas, food and sparks into the scene, and finding the arena spot under the mouse |
 
 ### Tests and tools
 
@@ -111,7 +131,8 @@ and take about two minutes. Publishing always commits with your private GitHub
   (`js/mp/checks.js`, `host.js`), names are cleaned, text is only drawn on the canvas, and
   players who flood the host are disconnected.
 - The page's security policy only allows the game's own files and the PeerJS
-  matchmaking service.
+  matchmaking service. 3D Brawl only uses the game's own files: its bots run in your browser,
+  and the 3D library is bundled (the tests check it matches the official release).
 
 ## Copyright
 
