@@ -71,7 +71,7 @@ function onSnapshot(s) {
         me.x = p.x; me.y = p.y; me.sq = p.sq;
         player.gun = p.g;
       }
-      if (p.al && me.alive && p.hp < me.hp && s.ph === 'play') { player.hurt = 0.2; addShake(8); sfx.hurt(); buzz(40); }
+      if (p.al && me.alive && p.hp < me.hp && s.ph === 'play') { player.hurt = 0.2; addShake(4); sfx.hurt(); buzz(40); }
       me.alive = !!p.al; me.hp = p.hp;
       if (p.sc > player.skillCd + 1) player.skillCd = p.sc; // the host says our skill isn't ready yet
       player.hp = p.hp; player.gas = p.gas;

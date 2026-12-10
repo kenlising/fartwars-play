@@ -123,7 +123,9 @@ const view3d = (() => {
   // ---------- the camera ----------
   function moveCamera(dt, src) {
     const me = src.me;
-    const sx = (Math.random() - 0.5) * shake * 0.8, sy = (Math.random() - 0.5) * shake * 0.8; // screen shake
+    // screen shake: none at all in first person (it threw your aim off), gentle over the shoulder
+    const shakeK = src.first ? 0 : 0.3;
+    const sx = (Math.random() - 0.5) * shake * shakeK, sy = (Math.random() - 0.5) * shake * shakeK;
     if (src.first) {
       // first person: at your eyes, looking where you look (tilted down a little, to see the ground)
       camera.position.set(me.x, (EYE_HEIGHT + (me.lift || 0)) * MODEL_SCALE * 0.8 + sy * 0.3, me.y);

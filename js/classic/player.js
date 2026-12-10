@@ -61,7 +61,7 @@ function damagePlayer(amount) {
   player.hurt = 0.2;
   player.calm = 0; // (no healing for a while: see updatePlayer)
   addDamageNumber(player.x, player.y - player.r - 6, amount, '#ff5252');
-  addShake(12);
+  addShake(5); // (a small jolt: a big shake makes it hard to aim back)
   buzz(40);
   sfx.hurt();
   burst(player.x, player.y, '#4fc3f7', 10);

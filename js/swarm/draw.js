@@ -16,7 +16,7 @@ function drawSwarm() {
   const t = sw.time, p = player;
   drawSky(t);
   ctx.save();
-  ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); // screen shake
+  ctx.translate((Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake * 0.5); // screen shake (gentle: big moments only)
 
   for (const d of sw.drops) { // power-ups falling (with a glow, so they stand out)
     glow(d.x, d.y, 22, '#c8e65a', '55');

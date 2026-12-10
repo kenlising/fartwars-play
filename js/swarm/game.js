@@ -97,7 +97,6 @@ function shootUp() {
   const ang = -Math.PI / 2, m = muzzle(p.x, p.y, ang);
   for (const s of makeShots(g, m, ang, p.x, -40)) bullets.push({ ...s, dmg: g.dmg, color: g.color, rocket: g.rocket, cloud: g.cloud });
   if (g.cloud && !g.rocket) fartFan(m.x, m.y, ang, g.spread * 1.4, g.cloud); // the shotgun's fan of gas
-  if (g.rocket || g.pellets > 1) addShake(g.rocket ? 5 : 6);
 }
 
 function hitShip() {

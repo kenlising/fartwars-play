@@ -90,7 +90,7 @@ function drawObstacles() {
 function drawWorld(ww, wh, camX, camY, { under = null, actors = null, over = null, empty = false } = {}) {
   clearScreen(); // outside the arena
   ctx.save();
-  ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); // screen shake
+  ctx.translate((Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake * 0.5); // screen shake (gentle: big moments only)
   ctx.scale(viewZoom(), viewZoom()); // closer on sideways phones (core/canvas.js)
   ctx.translate(-camX, -camY);
   drawFloor(ww, wh, camX, camY);

@@ -19,7 +19,7 @@ function shoot() {
   }
   if (g.cloud && !g.rocket) fartFan(m.x, m.y, ang, g.spread * 1.4, g.cloud); // the shotgun's fan of gas
 
-  addShake(g.rocket ? 6 : g.pellets > 1 ? 8 : 2);
+  // (your own shots don't shake the screen: it made aiming harder. The gun kicks back instead.)
   fpKick(); // (first person: the gun kicks back, view3d/fp.js)
   burst(m.x, m.y, '#c8d06a', g.pellets > 1 ? 10 : 4, 120);
 }

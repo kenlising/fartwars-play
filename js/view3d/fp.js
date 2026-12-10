@@ -120,9 +120,11 @@ function fpUpdate(dt, me, targets, gunSpeed) {
   if (best) {
     const p = leadPoint(me.x, me.y, best, gunSpeed);
     aim = Math.atan2(p.y - me.y, p.x - me.x); x = p.x; y = p.y;
-    // aim pull (crosshair aiming only): the view drifts gently onto them, unless you're turning away
+    // aim pull (phones only): the view drifts gently onto someone right by the crosshair, unless
+    // you're turning away. (With a mouse your shots snap onto them anyway, and a view that keeps
+    // following a dodging target wobbles about and makes aiming harder.)
     const off = Math.atan2(Math.sin(aim - line), Math.cos(aim - line));
-    if (!free && (!want || Math.sign(want) === Math.sign(off))) fp.yaw = turnToward(fp.yaw, fp.yaw + off, dt, touchMode ? 2.4 : 1.1);
+    if (touchMode && Math.abs(off) < 0.12 && (!want || Math.sign(want) === Math.sign(off))) fp.yaw = turnToward(fp.yaw, fp.yaw + off, dt, 0.9);
   }
   fp.aimAt = { x, y, free }; // (where the crosshair goes: drawFpOverlay)
   return { aim, x, y };
@@ -147,8 +149,8 @@ function drawFpOverlay(me, blips, hurt) {
   // on the aim line at gun height (a little below the middle: shots fly at gun height, not eye height)
   let cx = W / 2, cy = H / 2;
   if (fp.aimAt && fp.aimAt.free) { cx = mouse.x; cy = mouse.y; }
-  else if (fp.aimAt) {
-    const ahead = { x: me.x + (fp.aimAt.x - me.x) * 0.5, y: me.y + (fp.aimAt.y - me.y) * 0.5 };
+  else if (fp.aimAt) { // (a fixed spot straight ahead, so it stays still: the brackets show who you're locked onto)
+    const ahead = { x: me.x + Math.cos(fp.yaw) * 300, y: me.y + Math.sin(fp.yaw) * 300 };
     const p = view3d.toScreen(ahead.x, ahead.y, view3d.aimHeight);
     if (!p.behind) { cx = p.x; cy = clamp(p.y, H * 0.3, H * 0.8); }
   }
