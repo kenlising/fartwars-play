@@ -130,7 +130,7 @@ function buildArena(scene, ww, wh, mapIndex = 0) {
   }
 
   // the map's obstacles: cover to hide behind (the same spots and sizes the rules use)
-  const obs = mapObstacles(mapIndex, ww, wh).map(o => { const m = buildObstacle(o); root.add(m); return m; });
+  const obs = mapObstacles(mapIndex, ww, wh).map(o => { const m = buildObstacle(o, th); root.add(m); return m; });
 
   // the Fart Storm: a see-through wall of gas round the safe circle, and green haze outside it
   const gas = { opacity: 0.32, side: THREE.DoubleSide };
@@ -142,9 +142,11 @@ function buildArena(scene, ww, wh, mapIndex = 0) {
   return { root, sky, wall, haze, obstacles: obs };
 }
 
-// One obstacle in 3D, standing at its spot: o from mapObstacles (world/maps.js).
-function buildObstacle(o) {
-  const g = new THREE.Group(), k = OBSTACLE_KINDS[o.kind], main = mat(k.color, { flat: true }), dark = mat(k.dark, { flat: true });
+// One obstacle in 3D, standing at its spot: o from mapObstacles (world/maps.js). th: the map's theme
+// (platforms take its colours).
+function buildObstacle(o, th = THEMES.grass) {
+  const k = o.kind === 'platform' ? { ...OBSTACLE_KINDS.platform, color: th.platform[0], dark: th.platform[1] } : OBSTACLE_KINDS[o.kind];
+  const g = new THREE.Group(), main = mat(k.color, { flat: true }), dark = mat(k.dark, { flat: true });
   g.position.set(o.x, 0, o.y);
   const h = k.h;
   switch (o.kind) {
@@ -152,6 +154,12 @@ function buildObstacle(o) {
       part(g, boxGeo(), main, 0, h / 2, 0, o.w, h, o.h);
       for (const [sx, sz] of [[o.w + 1, 5], [5, o.h + 1]]) for (const y of [3, h - 3]) part(g, boxGeo(), dark, 0, y, 0, sx, 5, sz);
       for (const s of [-1, 1]) { const x1 = part(g, boxGeo(), dark, 0, h / 2, s * (o.h / 2 + 0.6), Math.hypot(o.w, h) * 0.9, 4, 1); x1.rotation.z = s * Math.atan2(h, o.w); }
+      break;
+    case 'platform': // a wide raised floor: planks on top, two steps up the front (towards the camera)
+      part(g, boxGeo(), main, 0, h / 2, 0, o.w, h, o.h);
+      for (let px = -o.w / 2 + 18; px < o.w / 2 - 4; px += 18) part(g, boxGeo(), dark, px, h + 0.3, 0, 1.2, 0.6, o.h - 4);
+      part(g, boxGeo(), dark, 0, h * 0.33, o.h / 2 + 7, 64, h * 0.66, 14);
+      part(g, boxGeo(), dark, 0, h * 0.16, o.h / 2 + 18, 48, h * 0.33, 10);
       break;
     case 'wall': case 'ice': // a long block with a cap
       part(g, boxGeo(), o.kind === 'ice' ? mat(k.color, { opacity: 0.85 }) : main, 0, h / 2, 0, o.w, h, o.h);
@@ -188,6 +196,11 @@ function buildObstacle(o) {
         arm.rotation.z = s * -0.25;
       }
       break;
+  }
+  // anything else you can climb: a little step on its front, so you can tell
+  if (k.climb && o.kind !== 'platform') {
+    const front = o.r ? o.r : o.h / 2, wide = o.r ? o.r * 0.9 : Math.min(o.w * 0.5, 36);
+    part(g, boxGeo(), dark, 0, h * 0.18, front + 4, wide, h * 0.36, 9);
   }
   // a blown-up barrel leaves a scorch mark; a smashed crate, a few planks
   if (k.boom) { const s = part(g, discGeo(), mat('#000000', { opacity: 0.4 }), 0, 0.8, 0, o.r * 1.5, o.r * 1.5, 1); s.rotation.x = -Math.PI / 2; g.userData.scorch = s; s.visible = false; }

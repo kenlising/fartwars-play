@@ -26,29 +26,34 @@ const OBSTACLE_KINDS = {
   snowman: { color: '#f7fbff', dark: '#c9d6e2',             h: 70 },
   cactus:  { color: '#4f9a4a', dark: '#336b30',             h: 80 },
   metal:   { color: '#7f8c99', dark: '#55606b',             h: 60, climb: true },
+  // a wide raised platform to stand on (hay loft, rock ledge, snowy stage, catwalk: the colours
+  // come from the map's theme), with steps up the front
+  platform: { color: '#a0703f', dark: '#6e4a28',           h: 36, climb: true, platform: true },
 };
 
 // Each map's look. floor/grid/border: the 2D arena. The rest: the 3D world (sky and fog,
 // mown ground in two stripes, the fields around it, trees and bushes, flowers or not).
 const THEMES = {
-  grass:   { floor: '#1b1d23', grid: '#23262e', border: '#c9b04a', sky: '#a9dcff', groundA: '#7cc25a', groundB: '#72b752',
+  grass:   { platform: ['#a8774a', '#6e4a28'], floor: '#1b1d23', grid: '#23262e', border: '#c9b04a', sky: '#a9dcff', groundA: '#7cc25a', groundB: '#72b752',
              fleckA: '#68a94a', fleckB: '#8ccd68', fields: '#86b85c', trunk: '#7a5233', crown: '#3f8f3c', crown2: '#4ea347', bush: '#5aa84a', flowers: true },
-  farm:    { floor: '#1d261c', grid: '#26301f', border: '#c9b04a', sky: '#b4e0ff', groundA: '#86c45e', groundB: '#7ab955',
+  farm:    { platform: ['#9c6b3a', '#5e3e22'], floor: '#1d261c', grid: '#26301f', border: '#c9b04a', sky: '#b4e0ff', groundA: '#86c45e', groundB: '#7ab955',
              fleckA: '#6aa84a', fleckB: '#97d470', fields: '#90bf62', trunk: '#7a5233', crown: '#3f8f3c', crown2: '#57a84a', bush: '#5aa84a', flowers: true },
-  desert:  { floor: '#2a2419', grid: '#342c1f', border: '#d9a441', sky: '#f7dcaa', groundA: '#e3c27f', groundB: '#d9b674',
+  desert:  { platform: ['#c9a070', '#8c6a42'], floor: '#2a2419', grid: '#342c1f', border: '#d9a441', sky: '#f7dcaa', groundA: '#e3c27f', groundB: '#d9b674',
              fleckA: '#c9a35f', fleckB: '#efd49a', fields: '#d8b878', trunk: '#8a6a3a', crown: '#5c9a48', crown2: '#6faa52', bush: '#a58a52', flowers: false },
-  snow:    { floor: '#232a33', grid: '#2c3540', border: '#9fc3ff', sky: '#dce8f4', groundA: '#f4f8fc', groundB: '#e6eef6',
+  snow:    { platform: ['#d8e8f4', '#9fb8cc'], floor: '#232a33', grid: '#2c3540', border: '#9fc3ff', sky: '#dce8f4', groundA: '#f4f8fc', groundB: '#e6eef6',
              fleckA: '#d6e2ee', fleckB: '#ffffff', fields: '#eef3f8', trunk: '#5a3a22', crown: '#2f6b3c', crown2: '#3d7d48', bush: '#dfe8f0', flowers: false },
-  factory: { floor: '#202226', grid: '#2a2d33', border: '#e07b39', sky: '#d4c2ad', groundA: '#9a9a98', groundB: '#8f8f8d',
+  factory: { platform: ['#7c8794', '#4e5864'], floor: '#202226', grid: '#2a2d33', border: '#e07b39', sky: '#d4c2ad', groundA: '#9a9a98', groundB: '#8f8f8d',
              fleckA: '#7f7f7d', fleckB: '#acacaa', fields: '#7d7b76', trunk: '#5e4a36', crown: '#55604a', crown2: '#66705a', bush: '#6b6f60', flowers: false },
 };
 
 // pads: [x, y, tx, ty] a jump pad at (x, y) flinging you to (tx, ty)   tunnels: [x1, y1, x2, y2] its two ends
 const MAPS = [
-  { id: 'field', name: 'Open Field', theme: 'grass', obstacles: [], // no cover at all: the original game
+  { id: 'field', name: 'Open Field', theme: 'grass', // no cover, just a wooden deck in two corners to climb
+    obstacles: [{ k: 'platform', x: 0.15, y: 0.85, w: 180, h: 100 }, { k: 'platform', x: 0.85, y: 0.15, w: 180, h: 100 }],
     pads: [[0.2, 0.5, 0.55, 0.18], [0.8, 0.5, 0.45, 0.82]], tunnels: [[0.06, 0.08, 0.94, 0.92]] },
   { id: 'barnyard', name: 'Barnyard', theme: 'farm',
     pads: [[0.06, 0.5, 0.3, 0.1], [0.94, 0.5, 0.7, 0.9]], tunnels: [[0.25, 0.06, 0.75, 0.94]], obstacles: [
+    { k: 'platform', x: 0.5, y: 0.08, w: 200, h: 90 }, { k: 'platform', x: 0.5, y: 0.92, w: 200, h: 90 }, // hay lofts
     { k: 'crate', x: 0.25, y: 0.25, w: 70, h: 70 }, { k: 'crate', x: 0.75, y: 0.25, w: 70, h: 70 },
     { k: 'crate', x: 0.25, y: 0.75, w: 70, h: 70 }, { k: 'crate', x: 0.75, y: 0.75, w: 70, h: 70 },
     { k: 'hay', x: 0.5, y: 0.17, r: 36 }, { k: 'hay', x: 0.5, y: 0.83, r: 36 },
@@ -60,6 +65,7 @@ const MAPS = [
   ] },
   { id: 'canyon', name: 'Desert Canyon', theme: 'desert', // (the pads fling you over the canyon walls)
     pads: [[0.2, 0.38, 0.42, 0.42], [0.8, 0.62, 0.58, 0.58]], tunnels: [[0.06, 0.94, 0.94, 0.06]], obstacles: [
+    { k: 'platform', x: 0.5, y: 0.2, w: 200, h: 110 }, { k: 'platform', x: 0.5, y: 0.8, w: 200, h: 110 }, // rock ledges
     { k: 'wall', x: 0.3, y: 0.38, w: 28, h: 260 }, { k: 'wall', x: 0.7, y: 0.62, w: 28, h: 260 },
     { k: 'rock', x: 0.18, y: 0.2, r: 58 }, { k: 'rock', x: 0.82, y: 0.8, r: 58 },
     { k: 'rock', x: 0.6, y: 0.2, r: 44 }, { k: 'rock', x: 0.4, y: 0.8, r: 44 },
@@ -70,6 +76,7 @@ const MAPS = [
   ] },
   { id: 'pines', name: 'Snowy Pines', theme: 'snow',
     pads: [[0.08, 0.28, 0.4, 0.13], [0.92, 0.72, 0.6, 0.87]], tunnels: [[0.05, 0.5, 0.95, 0.5]], obstacles: [
+    { k: 'platform', x: 0.27, y: 0.27, w: 200, h: 110 }, { k: 'platform', x: 0.73, y: 0.73, w: 200, h: 110 }, // snowy stages
     ...[[0.15, 0.18], [0.3, 0.12], [0.7, 0.14], [0.86, 0.22], [0.12, 0.42], [0.88, 0.58], [0.14, 0.82],
         [0.32, 0.88], [0.68, 0.86], [0.85, 0.8], [0.4, 0.3], [0.6, 0.7]].map(([x, y]) => ({ k: 'pine', x, y, r: 22 })),
     { k: 'ice', x: 0.5, y: 0.28, w: 120, h: 40 }, { k: 'ice', x: 0.5, y: 0.72, w: 120, h: 40 },
@@ -79,6 +86,7 @@ const MAPS = [
   ] },
   { id: 'factory', name: 'Bean Factory', theme: 'factory',
     pads: [[0.36, 0.5, 0.64, 0.12], [0.64, 0.5, 0.36, 0.88]], tunnels: [[0.04, 0.5, 0.96, 0.5]], obstacles: [
+    { k: 'platform', x: 0.5, y: 0.08, w: 200, h: 90 }, { k: 'platform', x: 0.5, y: 0.92, w: 200, h: 90 }, // catwalks
     { k: 'wall', x: 0.5, y: 0.22, w: 30, h: 200 }, { k: 'wall', x: 0.5, y: 0.78, w: 30, h: 200 },
     { k: 'wall', x: 0.2, y: 0.5, w: 220, h: 30 }, { k: 'wall', x: 0.8, y: 0.5, w: 220, h: 30 },
     { k: 'metal', x: 0.3, y: 0.28, w: 80, h: 60 }, { k: 'metal', x: 0.7, y: 0.28, w: 80, h: 60 },
