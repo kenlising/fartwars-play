@@ -100,12 +100,15 @@ function fpUpdate(dt, me, targets, gunSpeed) {
   // aiming: along the aim line, snapped onto a target near it (and ahead of it if it's moving).
   // "Near" is generous, and more so the closer they are (as they look bigger): about 12 degrees
   // either side at a normal distance with a mouse, 17 on phones.
+  // (aim help Off: no snapping at all, your shots go exactly along the aim line; Light: only very
+  // close to it. See aimHelp in core/sticks.js.)
   trackTargets(targets);
+  const help = aimHelp(), wide = help === 'light' ? 0.45 : 1;
   let best = null, bestScore = Infinity;
-  for (const t of targets) {
+  for (const t of help === 'off' ? [] : targets) {
     const d = Math.hypot(t.x - me.x, t.y - me.y);
     if (d > 950) continue;
-    const cone = Math.atan2(touchMode ? 64 : 46, d) + (touchMode ? 0.08 : 0.05) + (t === fp.target ? 0.04 : 0); // (stickier once locked)
+    const cone = (Math.atan2(touchMode ? 64 : 46, d) + (touchMode ? 0.08 : 0.05) + (t === fp.target ? 0.04 : 0)) * wide; // (stickier once locked)
     const gap = angleGap(Math.atan2(t.y - me.y, t.x - me.x), line);
     const score = gap / cone + d / 2000; // closest to the aim line first, then nearest
     if (gap < cone && score < bestScore) { best = t; bestScore = score; }
@@ -124,7 +127,7 @@ function fpUpdate(dt, me, targets, gunSpeed) {
     // you're turning away. (With a mouse your shots snap onto them anyway, and a view that keeps
     // following a dodging target wobbles about and makes aiming harder.)
     const off = Math.atan2(Math.sin(aim - line), Math.cos(aim - line));
-    if (touchMode && Math.abs(off) < 0.12 && (!want || Math.sign(want) === Math.sign(off))) fp.yaw = turnToward(fp.yaw, fp.yaw + off, dt, 0.9);
+    if (touchMode && help === 'strong' && Math.abs(off) < 0.12 && (!want || Math.sign(want) === Math.sign(off))) fp.yaw = turnToward(fp.yaw, fp.yaw + off, dt, 0.9);
   }
   fp.aimAt = { x, y, free }; // (where the crosshair goes: drawFpOverlay)
   return { aim, x, y };

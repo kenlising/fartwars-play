@@ -184,7 +184,8 @@ function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, outline = null
   const a = ANIMALS[index] || ANIMALS[0];
   const parts = ANIMAL_PARTS[a.id];
   if (spin) { ctx.save(); ctx.rotate(spin); }
-  parts.back(r, a);
+  // the ears wiggle a little (each animal at its own pace)
+  ctx.save(); ctx.rotate(Math.sin(performance.now() / 1000 * 2.6 + index * 1.3) * 0.06); parts.back(r, a); ctx.restore();
   circle(0, 0, r, a.fur);
   ellipse(-0.35 * r, -0.45 * r, 0.42 * r, 0.25 * r, 'rgba(255, 255, 255, 0.18)', -0.5); // a soft shine
   if (outline) ring(0, 0, r, outline, Math.max(2, r * 0.18));

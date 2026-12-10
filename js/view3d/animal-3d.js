@@ -11,12 +11,16 @@
 // ---------- shared parts ----------
 
 // Two big shiny eyes on the front of the head. white: white eyeballs (for dark faces).
-function eyes3d(head, { x = 8.4, y = 2.8, apart = 4.5, size = 2.5, white = false, pupil = '#111111' } = {}) {
+// iris: the coloured ring round the pupil, like a real animal's (null: a plain dot, the panda)
+function eyes3d(head, { x = 8.4, y = 2.8, apart = 4.5, size = 2.5, white = false, pupil = '#111111', iris = '#5a3420' } = {}) {
   const g = new THREE.Group();
   head.add(g);
   for (const s of [-1, 1]) {
     if (white) part(g, sphereGeo(10), mat('#ffffff'), x - 0.6, y, s * apart, size * 1.4);
-    part(g, sphereGeo(12), mat(pupil), x + (white ? 0.5 : 0), y, s * apart, size, size * 1.15, size);
+    if (iris) {
+      part(g, sphereGeo(12), mat(iris), x + (white ? 0.5 : 0), y, s * apart, size, size * 1.15, size);
+      part(g, sphereGeo(10), mat(pupil), x + (white ? 0.5 : 0) + size * 0.55, y, s * apart, size * 0.55, size * 0.65, size * 0.55);
+    } else part(g, sphereGeo(12), mat(pupil), x + (white ? 0.5 : 0), y, s * apart, size, size * 1.15, size);
     // two sparkles: a big one up high, a little one below (the cartoon "shiny eyes")
     part(g, sphereGeo(6), mat('#ffffff', { emissive: '#666666' }), x + size * 0.8, y + size * 0.5, s * apart - size * 0.3, size * 0.38);
     part(g, sphereGeo(6), mat('#ffffff', { emissive: '#666666' }), x + size * 0.85, y - size * 0.35, s * apart + size * 0.25, size * 0.18);
@@ -24,23 +28,35 @@ function eyes3d(head, { x = 8.4, y = 2.8, apart = 4.5, size = 2.5, white = false
   return g;
 }
 
+// An ear on a hinge at its base (so it can twitch and flop: animateAnimal). Returns the hinge;
+// the ear's parts go in it, standing up from (0, 0, 0). side: -1 or 1.
+function earHinge(head, x, y, z, side, tiltX = 0, tiltZ = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.set(side * tiltX, 0, tiltZ);
+  g.userData.side = side;
+  head.add(g);
+  (head.userData.ears || (head.userData.ears = [])).push(g);
+  return g;
+}
+
 // Cone ears (pointy), standing up from the top of the head, each tilted outwards.
 // inner: a paler cone in front; tip: a darker tip (the fox).
 function pointyEars(head, color, { x = 0.5, y = 10, z = 5.5, w = 5, h = 9, tilt = 0.3, inner = null, tip = null } = {}) {
   for (const s of [-1, 1]) {
-    const e = part(head, coneGeo(10), mat(color), x, y, s * z, w, h, w * 0.6);
-    e.rotation.x = s * tilt;
-    if (inner) { const i = part(head, coneGeo(10), mat(inner), x + w * 0.32, y - h * 0.08, s * z * 0.98, w * 0.6, h * 0.72, w * 0.3); i.rotation.x = s * tilt; }
-    if (tip) { const t = part(head, coneGeo(10), mat(tip), x, y + h * 0.32, s * (z + Math.sin(tilt) * h * 0.32), w * 0.42, h * 0.38, w * 0.3); t.rotation.x = s * tilt; }
+    const e = earHinge(head, x, y - h * 0.45, s * z, s, tilt);
+    part(e, coneGeo(10), mat(color), 0, h * 0.5, 0, w, h, w * 0.6);
+    if (inner) part(e, coneGeo(10), mat(inner), w * 0.32, h * 0.42, 0, w * 0.6, h * 0.72, w * 0.3);
+    if (tip) part(e, coneGeo(10), mat(tip), 0, h * 0.82, 0, w * 0.42, h * 0.38, w * 0.3);
   }
 }
 
 // Round ears (bear, panda, skunk) on the top corners of the head. inner: the colour inside them.
 function roundEars(head, color, inner, { y = 9, z = 7.5, r = 5 } = {}) {
   for (const s of [-1, 1]) {
-    const e = part(head, sphereGeo(12), mat(color), -0.5, y, s * z, r, r, r * 0.6);
-    e.rotation.x = s * 0.35;
-    if (inner) { const i = part(head, sphereGeo(10), mat(inner), 1.2, y - 0.3, s * z * 0.97, r * 0.55, r * 0.55, r * 0.3); i.rotation.x = s * 0.35; }
+    const e = earHinge(head, -0.5, y - r * 0.5, s * z, s, 0.35);
+    part(e, sphereGeo(12), mat(color), 0, r * 0.5, 0, r, r, r * 0.6);
+    if (inner) part(e, sphereGeo(10), mat(inner), 1.7, r * 0.45, 0, r * 0.55, r * 0.55, r * 0.3);
   }
 }
 
@@ -60,10 +76,9 @@ const ANIMAL_3D = {
     snout.rotation.z = Math.PI / 2;
     for (const s of [-1, 1]) part(k.head, sphereGeo(8), mat('#8a3a55'), 12.3, -1.6, s * 1.6, 0.8, 1.2, 0.9);
     for (const s of [-1, 1]) { // big floppy ears, folded forwards, pink inside
-      const e = part(k.head, coneGeo(4), mat(k.dark), 1.5, 9.5, s * 6.5, 6, 9, 2.6);
-      e.rotation.z = -0.85; e.rotation.x = s * 0.5;
-      const i = part(k.head, coneGeo(4), mat(k.light), 2.2, 9.2, s * 6.4, 3.8, 6, 1.2);
-      i.rotation.z = -0.85; i.rotation.x = s * 0.5;
+      const e = earHinge(k.head, 1.5, 9.5, s * 6.5, s, 0.5, -0.85);
+      part(e, coneGeo(4), mat(k.dark), 0, 0, 0, 6, 9, 2.6);
+      part(e, coneGeo(4), mat(k.light), 0.7, -0.3, 0, 3.8, 6, 1.2);
     }
     const curl = part(k.tail, torusGeo(Math.PI * 1.6, 0.32), mat(k.fur), -1.5, 2, 0, 3);
     curl.rotation.y = Math.PI / 2;
@@ -92,13 +107,13 @@ const ANIMAL_3D = {
     t1.rotation.z = 0.7;
     const t2 = part(k.tail, capsuleGeo(), mat(k.fur), -5, 12, 0, 1.8, 3, 1.8);
     t2.rotation.z = -0.2;
-    return eyes3d(k.head);
+    return eyes3d(k.head, { iris: '#7cb342' }); // green cat eyes
   },
   dog(k) {
     snout3d(k.head, k.light, { x: 10, y: -2.6, sx: 6, sy: 4.4, sz: 5.4, noseR: 2 });
-    for (const s of [-1, 1]) { // long floppy ears hanging down the sides
-      const e = part(k.head, sphereGeo(12), mat(k.dark), 0.5, 2, s * 10.4, 2.6, 8.5, 4.4);
-      e.rotation.x = s * 0.22;
+    for (const s of [-1, 1]) { // long floppy ears hanging down the sides (hinged at the top)
+      const e = earHinge(k.head, 0.5, 7, s * 9.6, s, 0.22);
+      part(e, sphereGeo(12), mat(k.dark), 0, -5, 0, 2.6, 8.5, 4.4);
     }
     const t = part(k.tail, capsuleGeo(), mat(k.fur), -2, 6, 0, 1.8, 3.4, 1.8);
     t.rotation.z = 0.8;
@@ -114,7 +129,7 @@ const ANIMAL_3D = {
     for (const s of [-1, 1]) part(k.head, sphereGeo(14), mat(k.fur), 4, 8, s * 5.2, 4.4);   // eye bumps on top
     const mouth = part(k.head, torusGeo(Math.PI, 0.12), mat(k.dark), 8.6, -1, 0, 7.5);
     mouth.rotation.set(0, Math.PI / 2, Math.PI);
-    return eyes3d(k.head, { x: 6.6, y: 9, apart: 5.2, size: 2.3, white: true });
+    return eyes3d(k.head, { x: 6.6, y: 9, apart: 5.2, size: 2.3, white: true, iris: '#c9a227' });
   },
   panda(k) {
     part(k.torso, sphereGeo(), mat(k.dark), 4, 0.5, 0, 6.5, 12.4, 12.9); // the black band over its shoulders
@@ -126,7 +141,7 @@ const ANIMAL_3D = {
     part(k.head, sphereGeo(12), mat(k.light), 9.6, -2.6, 0, 3.6, 3, 4.2); // muzzle
     part(k.head, sphereGeo(10), mat(k.dark), 12.6, -1.4, 0, 1.6, 1.2, 2);
     part(k.tail, sphereGeo(10), mat(k.light), 0, 2, 0, 3);
-    return eyes3d(k.head, { x: 9.6, y: 2.4, apart: 4.4, size: 1.2, pupil: '#ffffff' });
+    return eyes3d(k.head, { x: 9.6, y: 2.4, apart: 4.4, size: 1.2, pupil: '#ffffff', iris: null });
   },
   fox(k) {
     pointyEars(k.head, k.fur, { w: 6, h: 12, y: 11, z: 5, tilt: 0.25, inner: k.light, tip: k.dark });
@@ -137,14 +152,13 @@ const ANIMAL_3D = {
     const t = part(k.tail, sphereGeo(), mat(k.fur), -8, 5, 0, 11, 5.5, 5.5); // big bushy tail
     t.rotation.z = 0.35;
     part(k.tail, sphereGeo(12), mat(k.light), -17.5, 8.6, 0, 4.2);
-    return eyes3d(k.head, { y: 3.4 });
+    return eyes3d(k.head, { y: 3.4, iris: '#c8862a' }); // amber fox eyes
   },
   bunny(k) {
     for (const s of [-1, 1]) { // long ears, pink inside
-      const e = part(k.head, capsuleGeo(), mat(k.fur), -1, 18.5, s * 4.2, 2.6, 7.2, 1.6);
-      e.rotation.x = s * 0.2;
-      const i = part(k.head, capsuleGeo(), mat(k.light), 0.3, 18.5, s * 4.3, 1.3, 5.8, 0.9);
-      i.rotation.x = s * 0.2;
+      const e = earHinge(k.head, -1, 8, s * 3.4, s, 0.2);
+      part(e, capsuleGeo(), mat(k.fur), 0, 10.5, 0, 2.6, 7.2, 1.6);
+      part(e, capsuleGeo(), mat(k.light), 1.3, 10.5, 0, 1.3, 5.8, 0.9);
     }
     for (const s of [-1, 1]) part(k.head, sphereGeo(10), mat('#f4f0f8'), 9.6, -2.4, s * 1.8, 2.4, 2, 2.4); // muzzle puffs
     part(k.head, sphereGeo(10), mat(k.light), 11.4, -0.6, 0, 1.4, 1.1, 1.6);
@@ -159,9 +173,9 @@ const ANIMAL_3D = {
     for (const s of [-1, 1]) {
       const h = part(k.head, coneGeo(10), mat('#efe2b8'), 0, 10.5, s * 5.6, 1.8, 6, 1.8);  // horns
       h.rotation.x = s * 0.55;
-      const e = part(k.head, sphereGeo(12), mat(k.fur), -0.5, 5, s * 11.5, 2.8, 2, 5.5);    // ears, sticking out sideways
-      e.rotation.x = s * 0.3;
-      part(k.head, sphereGeo(10), mat(k.light), 0.4, 4.9, s * 11.8, 1.6, 1.2, 3.6).rotation.x = s * 0.3;
+      const e = earHinge(k.head, -0.5, 5, s * 8, s, 0.3);                                     // ears, sticking out sideways
+      part(e, sphereGeo(12), mat(k.fur), 0, 0, s * 3.5, 2.8, 2, 5.5);
+      part(e, sphereGeo(10), mat(k.light), 0.9, -0.1, s * 3.8, 1.6, 1.2, 3.6);
     }
     part(k.head, sphereGeo(12), mat(k.dark), 3, 5, 7.5, 3, 3, 2);
     snout3d(k.head, k.light, { x: 9.8, y: -3.4, sx: 5.4, sy: 4.6, sz: 7, nose: null });
@@ -238,6 +252,9 @@ function buildAnimal(index) {
   // a small, round, squishy body
   part(torso, sphereGeo(24), mat(a.fur), 0, 0, 0, 14.5, frog ? 10 : 12, 12.5);
   const belly = part(torso, sphereGeo(20), mat(a.light), 3.5, -2.5, 0, 10.5, 8.5, 10);
+  // a chest up to the head, and rounded haunches over the back legs: a real animal's shape, not a ball
+  if (!frog) part(torso, sphereGeo(16), mat(a.fur), 8.5, 3.5, 0, 8, 8.5, 9);
+  for (const s of [-1, 1]) part(torso, sphereGeo(14), mat(a.id === 'panda' ? a.dark : a.fur), -7.5, -2.5, s * 5.5, 6.5, 7, 5.5);
   const legs = [];
   for (const [lx, lz] of [[8, 6.8], [8, -6.8], [-8, 6.8], [-8, -6.8]]) { // short legs
     const leg = new THREE.Group();
@@ -282,7 +299,7 @@ function buildAnimal(index) {
   cartoonize(body, 0.9, new Set([halo])); // toon shading and outlines (kit.js)
 
   const model = { root, body, torso, head, tail, legs, belly, eyes: eyesGroup, gunPivot, gun: null, gunIndex: -1,
-                  shadow, ring, halo, bubble, glowRing, pwShield, pwDamage, pwSpeed, animal: index, headY: head.position.y, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
+                  shadow, ring, halo, bubble, glowRing, pwShield, pwDamage, pwSpeed, animal: index, headY: head.position.y, earT: Math.random() * 3, earWho: 0, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
                   ringColor: null };
   setModelGun(model, 0);
   return model;
@@ -353,7 +370,18 @@ function animateAnimal(m, s, dt) {
   m.head.position.y = m.headY + Math.sin(t * 3 + m.root.id) * 0.35;
   m.torso.rotation.z = -s.spin; // the Pig rolling forwards
   m.legs.forEach(leg => { leg.visible = !napping; });
-  m.tail.rotation.y = Math.sin(t * (move > 0.1 ? 14 : 5)) * 0.45;
+  // the tail: a lazy sway standing still, a happy wag on the move
+  m.tail.rotation.y = Math.sin(t * (move > 0.1 ? 14 : 3)) * (move > 0.1 ? 0.5 : 0.25);
+  m.tail.rotation.z = Math.sin(t * 2.3 + m.root.id) * 0.12;
+  // the ears: one twitches now and then, and they flop a little as it walks
+  const ears = m.head.userData.ears || [];
+  if ((m.earT -= dt) < -0.3) { m.earT = 1.5 + Math.random() * 3.5; m.earWho = Math.random() * ears.length | 0; }
+  ears.forEach((e, i) => {
+    const b = e.userData.base || (e.userData.base = { x: e.rotation.x, z: e.rotation.z });
+    const twitch = m.earT < 0 && i === m.earWho ? Math.sin(-m.earT * 45) * 0.3 : 0;
+    e.rotation.x = b.x + e.userData.side * (twitch + Math.sin(m.walk * 2 + i) * 0.14 * move);
+    e.rotation.z = b.z + Math.sin(t * 2 + i * 1.7) * 0.05;
+  });
 
   // a full tank of gas makes a round tummy
   const tummy = 0.82 + 0.36 * s.gas;

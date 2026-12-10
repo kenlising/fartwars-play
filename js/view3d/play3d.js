@@ -26,7 +26,8 @@ function menu3dLayout() {
     first: { x: x + half + 10, y: top, w: half, h: 46 },
     levelY,
     levels: Object.keys(BRAWL.levels).map((k, i) => ({ key: k, r: { x: x + i * (third + 10), y: levelY, w: third, h: 40 } })),
-    map: { x, y: mapY, w, h: 36 },
+    map: { x, y: mapY, w: half, h: 36 },
+    aim: { x: x + half + 10, y: mapY, w: half, h: 36 }, // aim help (core/sticks.js)
     mode: { x, y: rulesY, w: half, h: 36 },             // (mp/modes.js: for Brawl vs bots)
     teams: { x: x + half + 10, y: rulesY, w: half, h: 36 },
     brawl: { x, y: playY, w, h },
@@ -58,6 +59,7 @@ function drawMenu3d() {
   ctx.fillText('Bot difficulty', W / 2, L.levelY - 20);
   for (const { key, r } of L.levels) drawChoice(r, BRAWL.levels[key].name, botLevel === key);
   drawMapButton(L.map);
+  drawMapButton(L.aim, aimHelpLabel());
   drawMapButton(L.mode, modeLabel());
   drawMapButton(L.teams, teamsLabel());
   drawButton(L.brawl, 'Brawl vs bots', '#7fd0e0', { sub: `${MULTIPLAYER.matchSeconds / 60} min · ${MODES[modeChoice].desc}` });
@@ -84,6 +86,7 @@ function menu3dTap(x, y) {
   if (inside(x, y, L.first)) return pickView('first');
   for (const { key, r } of L.levels) if (inside(x, y, r)) { botLevel = key; store.set(BOT_LEVEL_KEY, key); return; }
   if (inside(x, y, L.map)) return cycleMap();
+  if (inside(x, y, L.aim)) return cycleAimHelp();
   if (inside(x, y, L.mode)) return cycleMode();
   if (inside(x, y, L.teams)) return cycleTeams();
   if (inside(x, y, L.back)) { state = 'menu'; return; }
@@ -236,9 +239,9 @@ let hitMarkT = 0;      // seconds left of the "you hit!" marker
 // at: the arena spot under the mouse. Returns where to aim instead.
 function aimAssist3d(me, at, targets, speed) {
   aimLock = null;
-  if (!view3dMode || touchMode) return at; // (phones have the fire stick's own aim assist)
+  if (!view3dMode || touchMode || aimHelp() === 'off') return at; // (phones have the fire stick's own aim assist; Off: none)
   trackTargets(targets);
-  let best = null, bestD = AIM_MAGNET;
+  let best = null, bestD = aimHelp() === 'light' ? AIM_MAGNET * 0.45 : AIM_MAGNET;
   for (const t of targets) {
     const d = Math.hypot(t.x - at.x, t.y - at.y) - (t.r || PLAYER.radius);
     if (d < bestD) { best = t; bestD = d; }

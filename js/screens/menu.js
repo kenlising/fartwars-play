@@ -11,7 +11,8 @@ function menuLayout() {
     brawl: { x, y: top + h + gap, w: half, h },
     multi: { x: x + half + 10, y: top + h + gap, w: half, h },
     ...youButtons(x, top + 2 * (h + gap), w),
-    map: { x, y: top + 2 * (h + gap) + 50, w, h: 36 }, // which map to play (world/maps.js)
+    map: { x, y: top + 2 * (h + gap) + 50, w: half, h: 36 },                // which map to play (world/maps.js)
+    aim: { x: x + half + 10, y: top + 2 * (h + gap) + 50, w: half, h: 36 }, // aim help (core/sticks.js)
     textY: top + 2 * (h + gap) + 100,
   };
 }
@@ -24,6 +25,7 @@ function menuTap(x, y) {
   else if (inside(x, y, L.brawl)) open3dMenu(); // 3D: Brawl vs bots, Classic or online, over the shoulder or first person (view3d/play3d.js)
   else if (inside(x, y, L.multi)) openMultiplayer();
   else if (inside(x, y, L.map)) cycleMap();
+  else if (inside(x, y, L.aim)) cycleAimHelp();
   else youTap(x, y, L, 'menu');
 }
 
@@ -40,6 +42,7 @@ function drawMenu() {
   drawButton(L.brawl, '3D', '#7fd0e0', { sub: 'Brawl · first person' });
   drawYouButtons(L);
   drawMapButton(L.map);
+  drawMapButton(L.aim, aimHelpLabel());
   textStyle(12, '#777', { align: 'center', base: 'bottom' });
   ctx.fillText(AUTHOR, W / 2, H - 8); // the author credit (see LICENSE)
 

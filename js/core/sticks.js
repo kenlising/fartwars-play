@@ -98,7 +98,9 @@ function touchAim(px, py, targets, speed = 900) {
   if (!touch.aim) { touch.target = null; return null; }
   const s = stickVector(touch.aim);
   const dist = t => Math.hypot(t.x - px, t.y - py);
-  const live = targets.filter(t => dist(t) < AUTO_AIM_RANGE);
+  // aim help (see aimHelp below): Off aims only where you push; Light only snaps onto targets close by
+  const help = aimHelp(), range = help === 'strong' ? AUTO_AIM_RANGE : 420, cone = help === 'strong' ? ASSIST_CONE : ASSIST_CONE / 2;
+  const live = help === 'off' ? [] : targets.filter(t => dist(t) < range);
   let best = null;
 
   if (s.mag > 0) {
@@ -108,8 +110,8 @@ function touchAim(px, py, targets, speed = 900) {
     let bestScore = Infinity;
     for (const t of live) {
       const off = angleGap(Math.atan2(t.y - py, t.x - px), a);
-      if (off > ASSIST_CONE) continue;
-      const score = off + dist(t) / AUTO_AIM_RANGE * 0.3 - (t === touch.target ? 0.15 : 0);
+      if (off > cone) continue;
+      const score = off + dist(t) / range * 0.3 - (t === touch.target ? 0.15 : 0);
       if (score < bestScore) { bestScore = score; best = t; }
     }
     if (!best) { // nothing that way: aim where the stick points, further the more it's pushed
@@ -131,6 +133,25 @@ function touchAim(px, py, targets, speed = 900) {
   touch.lastAim = Math.atan2(p.y - py, p.x - px);
   return p;
 }
+
+// ---------- aim help (a setting, kept on this device) ----------
+// How much the game helps you aim: 'off' (shots go exactly where you point), 'light' (a small
+// nudge onto a target that's right by your aim) or 'strong' (snaps onto targets and aims ahead
+// of them). Until you pick, it's Off with a mouse and Strong on a touch screen. H changes it.
+const AIM_HELP_KEY = 'fartwars-aim-help', AIM_HELPS = ['off', 'light', 'strong'];
+let aimHelpChoice = AIM_HELPS.includes(store.get(AIM_HELP_KEY)) ? store.get(AIM_HELP_KEY) : null;
+const aimHelp = () => aimHelpChoice || (touchMode ? 'strong' : 'off');
+const aimHelpLabel = () => '🎯 Aim help: ' + { off: 'Off', light: 'Light', strong: 'Strong' }[aimHelp()];
+function cycleAimHelp() {
+  aimHelpChoice = AIM_HELPS[(AIM_HELPS.indexOf(aimHelp()) + 1) % AIM_HELPS.length];
+  store.set(AIM_HELP_KEY, aimHelpChoice);
+}
+addEventListener('keydown', e => {
+  if ((e.key === 'h' || e.key === 'H') && !e.repeat && ['play', 'mp', 'swarm'].includes(state)) {
+    cycleAimHelp();
+    callout = { text: aimHelpLabel(), t: 1.4 }; // (effects/feel.js)
+  }
+});
 
 // ---------- drawing ----------
 
