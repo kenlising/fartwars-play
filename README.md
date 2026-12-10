@@ -33,7 +33,8 @@ https://kenlising.github.io/fartwars-play/
   gun they used and the health they had left.
 - **Climbing**: every map has two raised **platforms** (wooden decks, hay lofts, rock ledges, snowy
   stages, factory catwalks) with steps up the front, and step marks show everything else you can
-  climb. Walk into a platform, crate, hay bale, rock or ice block to climb on top. Up there you shoot
+  climb. Walk into a platform, crate, hay bale, rock or ice block to climb on top. Bots climb
+  them too, to fight from the high ground (more of them on harder levels). Up there you shoot
   over low cover, but you're out in the open. Walls, trees and barrels can't be climbed.
 - **Changing cover**: wooden crates break after enough hits (and come back later). **Jump pads**
   fling you across the map, over cover, and **secret tunnels** take you from one end to the other.

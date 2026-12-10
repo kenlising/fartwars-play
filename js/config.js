@@ -221,10 +221,11 @@ const BRAWL = {
   //   onYou: most bots that go after you at once (the rest pick someone else), so you never get mobbed
   //   lead: how well they aim ahead of a moving target (1 = perfectly; lower = dodging works)
   //   barrels: shoot gas barrels next to their target (world/maps.js)
+  //   highGround: share of bots that climb onto a nearby platform to fight from up there
   levels: {
-    easy:   { name: 'Easy',   speed: 0.7,  aimError: 0.4,  reaction: 1.0,  sight: 500, skill: 0.02, rest: 1.2, onYou: 1, lead: 0.3,  barrels: false },
-    normal: { name: 'Normal', speed: 0.85, aimError: 0.26, reaction: 0.6,  sight: 650, skill: 0.04, rest: 0.9, onYou: 2, lead: 0.55, barrels: true },
-    hard:   { name: 'Hard',   speed: 0.95, aimError: 0.09, reaction: 0.25, sight: 900, skill: 0.1,  rest: 0.2, onYou: 3, lead: 0.85, barrels: true },
+    easy:   { name: 'Easy',   speed: 0.7,  aimError: 0.4,  reaction: 1.0,  sight: 500, skill: 0.02, rest: 1.2, onYou: 1, lead: 0.3,  barrels: false, highGround: 0.25 },
+    normal: { name: 'Normal', speed: 0.85, aimError: 0.26, reaction: 0.6,  sight: 650, skill: 0.04, rest: 0.9, onYou: 2, lead: 0.55, barrels: true,  highGround: 0.5 },
+    hard:   { name: 'Hard',   speed: 0.95, aimError: 0.09, reaction: 0.25, sight: 900, skill: 0.1,  rest: 0.2, onYou: 3, lead: 0.85, barrels: true,  highGround: 0.8 },
   },
 };
 

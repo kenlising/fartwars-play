@@ -74,6 +74,19 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     return best;
   }
 
+  // A platform worth climbing near bot b (within reach, not too far from the fight): { x, y, w, on }
+  // (on: it's already standing on it), or null.
+  function highGround(b, p) {
+    let best = null, bestD = 420;
+    for (const o of S.obstacles) {
+      if (o.kind !== 'platform' || o.down) continue;
+      const d = Math.hypot(o.x - b.x, o.y - b.y);
+      if (d < bestD) { best = o; bestD = d; }
+    }
+    if (!best) return null;
+    return { x: best.x, y: best.y, w: best.w, on: p.up && standingOn(b.x, b.y, S.obstacles) === best };
+  }
+
   // The best gun it owns for this distance (and has the gas for).
   function chooseGun(p, d) {
     const can = i => p.owned[i] && p.gas >= GUNS[i].cost * 2;
@@ -159,7 +172,15 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     // hurt: duck behind cover while resting between bursts, and heal up there (health comes back out of a fight)
     const hurt = p.hp < PLAYER.maxHp * 0.6;
     const cover = foe && hurt && b.burstT >= 1 && coverSpot(b.x, b.y, foe.x, foe.y, 240, S.obstacles);
-    if (cover && !carrying) toward(cover.x, cover.y, 1.8);
+    // the high ground: some bots (more on harder levels) climb a platform near the fight and shoot
+    // down from it, shuffling along the top so they're not a sitting duck. They come down when hurt
+    // (to hide and heal), for the Fart Storm, or when the game mode has a zone or bean to go for.
+    if (b.likesHigh === undefined) b.likesHigh = Math.random() < (level.highGround ?? 0.5);
+    const plat = foe && !cover && !hurt && !ob && b.likesHigh && highGround(b, p);
+    if (plat && plat.on) toward(plat.x + b.strafe * plat.w * 0.3, plat.y, 1.4); // up there: stay on top
+    else if (plat) toward(plat.x, plat.y, 2.2);                                // go and climb it
+    if (plat) { if ((b.strafeT -= dt) <= 0) { b.strafe *= -1; b.strafeT = 1 + Math.random() * 1.5; } }
+    else if (cover && !carrying) toward(cover.x, cover.y, 1.8);
     else if (foe && !carrying) { // (carrying the bean: just run for the pad, shooting on the way)
       const best = BOT_RANGE[p.gun].best, retreat = p.hp < 30 && p.fx.sneak > 0;
       // behind cover: close in and go round it to get a clear shot
