@@ -208,7 +208,8 @@ function createHost(out, opts = {}) {
     p.cd = g.delay;
     const m = muzzle(p.x, p.y, p.aim);
     const list = makeShots(g, m, p.aim, p.tx, p.ty).map(s => {
-      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun, bounce: g.bounce || 0, up: !!p.up }; // (up: fired from on top of something)
+      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun, bounce: g.bounce || 0, up: !!p.up, // (up: fired from on top of something)
+                  pierce: g.pierce || 0, hitIds: new Set() }; // (the sniper's shot goes through one animal)
       S.bullets.push(b);
       return [b.id, r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.life)];
     });
@@ -275,12 +276,12 @@ function createHost(out, opts = {}) {
       const isRocket = !!GUNS[b.gun].rocket;
       for (const v of S.players.values()) {
         if (b.life <= 0) break;
-        if (!v.alive || v.id === b.owner) continue;
+        if (!v.alive || v.id === b.owner || (b.hitIds && b.hitIds.has(v.id))) continue;
         if (Math.hypot(v.x - b.x, v.y - b.y) < PLAYER.radius + PLAYER.hitPad) {
           if (isRocket) { explode(b); b.done = true; b.life = 0; break; }
           damage(v, GUNS[b.gun].dmg, b.owner);
           emit({ k: 'hit', b: b.id, v: v.id, x: r1(b.x), y: r1(b.y) });
-          b.life = 0;
+          if (b.pierce > 0) { b.pierce--; b.hitIds.add(v.id); } else b.life = 0; // (a sniper shot carries on through)
         }
       }
       // cover stops shots: rockets burst against it, other shots hurt barrels

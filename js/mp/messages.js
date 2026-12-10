@@ -108,7 +108,7 @@ function onEvent(e) {
       const g = GUNS[GUN(e.g)];
       const list = chk.list(e.b, 16).filter(Array.isArray);
       for (const b of list) {
-        bullets.push({ id: chk.num(b[0], 0, 1e12), x: WX(b[1]), y: WY(b[2]), vx: chk.num(b[3], -3000, 3000), vy: chk.num(b[4], -3000, 3000),
+        bullets.push({ id: chk.num(b[0], 0, 1e12), x: WX(b[1]), y: WY(b[2]), x0: WX(b[1]), y0: WY(b[2]), pierce: g.pierce || 0, vx: chk.num(b[3], -3000, 3000), vy: chk.num(b[4], -3000, 3000),
                        life: chk.num(b[5], 0, 3), color: g.color, rocket: g.rocket || null, hit: new Set(),
                        bounce: g.bounce || 0, bubble: !!g.bubble, sniper: !!g.sniper, // (bubbles bounce: world/maps.js)
                        up: mine ? !!mp.me.up : !!((mp.others.get(chk.id(e.p)) || {}).fx & FX_BITS.up), // (fired from on top of something)
@@ -127,7 +127,8 @@ function onEvent(e) {
     }
     case 'hit': {
       const shot = bullets.find(b => b.id === e.b);
-      bullets = bullets.filter(b => b.id !== e.b);
+      if (shot && shot.pierce > 0) shot.pierce--; // (a sniper shot carries on through one animal)
+      else bullets = bullets.filter(b => b.id !== e.b);
       const x = WX(e.x), y = WY(e.y);
       // damage numbers for your own hits (white) and hits on you (red)
       if (shot && shot.mine) { addDamageNumber(x, y - 20, shot.dmg); markHit(); } // (markHit: view3d/play3d.js)

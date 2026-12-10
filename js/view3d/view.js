@@ -129,7 +129,7 @@ const view3d = (() => {
     if (src.first) {
       // first person: at your eyes, looking where you look (tilted down a little, to see the ground)
       camera.position.set(me.x, (EYE_HEIGHT + (me.lift || 0)) * MODEL_SCALE * 0.8 + sy * 0.3, me.y);
-      camera.rotation.set(-0.12 + sy * 0.004, -src.yaw - Math.PI / 2 + sx * 0.003, 0);
+      camera.rotation.set((src.pitch ?? -0.12) + sy * 0.004, -src.yaw - Math.PI / 2 + sx * 0.003, 0); // (pitch: looking up or down, fp.js)
       camAt.ready = false;
       return;
     }
@@ -225,7 +225,9 @@ const view3d = (() => {
         continue;
       }
       if (n >= 500) continue;
-      tmp.position.set(b.x, AIM_HEIGHT, b.y); tmp.scale.setScalar(b.bubble ? 8 : b.sniper ? 3.2 : 4.5); tmp.rotation.set(0, 0, 0); tmp.updateMatrix();
+      // (shots from up high start at the shooter's height and dip down to gun height as they go)
+      const dip = b.up ? 40 * Math.max(0, 1 - Math.hypot(b.x - (b.x0 ?? b.x), b.y - (b.y0 ?? b.y)) / 320) : 0;
+      tmp.position.set(b.x, AIM_HEIGHT + dip, b.y); tmp.scale.setScalar(b.bubble ? 8 : b.sniper ? 3.2 : 4.5); tmp.rotation.set(0, 0, 0); tmp.updateMatrix();
       bulletInst.setMatrixAt(n, tmp.matrix);
       bulletInst.setColorAt(n++, tmpColor.set(b.color || '#c8e65a'));
     }

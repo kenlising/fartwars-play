@@ -15,6 +15,8 @@
 // which also tells a Fartzooka rocket how far to fly.
 const fp = {
   yaw: -Math.PI / 2,   // the way you look (starts facing up the map)
+  pitch: -0.12,        // looking up (+) or down (-): only the view and how far you aim, the rules stay flat
+  lookY: 0,            // mouse movement up and down since last frame (pixels)
   look: 0,             // mouse movement since last frame (pixels)
   kick: 0,             // the gun's recoil (1 just after a shot, back to 0)
   locked: false,       // is the mouse grabbed?
@@ -52,7 +54,7 @@ addEventListener('keydown', e => {
 // Esc pressed just as the mouse was let go: that press was for the mouse, not for leaving.
 const fpJustUnlocked = () => fp.locked || performance.now() - fp.unlockedAt < 400;
 
-document.addEventListener('mousemove', e => { if (fp.locked) fp.look += e.movementX || 0; });
+document.addEventListener('mousemove', e => { if (fp.locked) { fp.look += e.movementX || 0; fp.lookY += e.movementY || 0; } });
 document.addEventListener('pointerlockchange', () => {
   fp.locked = document.pointerLockElement === cv;
   if (fp.locked) return;
@@ -81,7 +83,8 @@ function fpUpdate(dt, me, targets, gunSpeed) {
     // mouse (a small drag is a small turn), while the other thumb walks
     if (touch.look) {
       if (touch.look.lx !== undefined) want += (touch.look.x - touch.look.lx) * FP_TOUCH_SENSITIVITY;
-      touch.look.lx = touch.look.x;
+      if (touch.look.ly !== undefined) fp.lookY += (touch.look.y - touch.look.ly) * FP_TOUCH_SENSITIVITY / FP_SENSITIVITY; // (and up and down)
+      touch.look.lx = touch.look.x; touch.look.ly = touch.look.y;
     }
     // ...and the fire stick turns by how far you push it sideways, squared: a small push turns
     // gently, a full push turns fast. Holding it fires.
@@ -126,7 +129,16 @@ function fpUpdate(dt, me, targets, gunSpeed) {
     if (Math.sign(off) !== Math.sign(want) && Math.abs(off) > 0.05) best = null;
   }
   fp.target = best;
-  let aim = line, x = me.x + Math.cos(line) * 600, y = me.y + Math.sin(line) * 600;
+  // looking up and down: mouse-look and a phone's look finger tilt the view; pointing with the mouse,
+  // it tips down by itself when you're up high, so you can see who's below
+  if (fp.locked || touchMode) fp.pitch = clamp(fp.pitch - fp.lookY * FP_SENSITIVITY, -0.8, 0.3);
+  else fp.pitch += ((me.up ? -0.32 : -0.12) - fp.pitch) * Math.min(1, dt * 4);
+  fp.lookY = 0;
+  // how far you're aiming: the ground spot under the crosshair (the mouse pointer when pointing),
+  // which tells a Fartzooka rocket or a carrot how far to go
+  const spot = view3d.pick(free ? mouse.x : W / 2, free ? mouse.y : H / 2);
+  const reach = clamp(Math.hypot(spot.x - me.x, spot.y - me.y) || 600, 40, 1200);
+  let aim = line, x = me.x + Math.cos(line) * reach, y = me.y + Math.sin(line) * reach;
   if (best) {
     const p = leadPoint(me.x, me.y, best, gunSpeed);
     aim = Math.atan2(p.y - me.y, p.x - me.x); x = p.x; y = p.y;
@@ -157,13 +169,10 @@ const fpFiring = () => (touchMode ? !!touch.aim : mouse.down || !!keys[' ']);
 function drawFpOverlay(me, blips, hurt) {
   // the crosshair goes where your shots go: on the mouse pointer when you point to aim, otherwise
   // on the aim line at gun height (a little below the middle: shots fly at gun height, not eye height)
+  // (the crosshair is on the spot you're aiming at: the middle of the view, or the mouse pointer.
+  // It stays still when you lock onto someone: the brackets show who.)
   let cx = W / 2, cy = H / 2;
   if (fp.aimAt && fp.aimAt.free) { cx = mouse.x; cy = mouse.y; }
-  else if (fp.aimAt) { // (a fixed spot straight ahead, so it stays still: the brackets show who you're locked onto)
-    const ahead = { x: me.x + Math.cos(fp.yaw) * 300, y: me.y + Math.sin(fp.yaw) * 300 };
-    const p = view3d.toScreen(ahead.x, ahead.y, view3d.aimHeight);
-    if (!p.behind) { cx = p.x; cy = clamp(p.y, H * 0.3, H * 0.8); }
-  }
   if (me.alive) {
     const c = fp.target ? '#ff5252' : '#ffffff';
     ctx.globalAlpha = 0.9;

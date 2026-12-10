@@ -55,7 +55,7 @@ function updateEnemies(dt) {
 
     for (const b of bullets) {
       if (b.life <= 0 || b.hit.has(e) || Math.hypot(b.x - e.x, b.y - e.y) >= e.r + PLAYER.hitPad) continue;
-      b.life = 0;
+      if (b.pierce > 0 && !b.rocket) b.pierce--; else b.life = 0; // (a sniper shot carries on through one enemy)
       if (b.rocket) continue; // rockets explode instead (classic/weapons.js)
       b.hit.add(e);
       hurtEnemy(e, b.dmg);

@@ -22,9 +22,10 @@ const GUNS = [
     life: 1.1,
     rocket: { blastRadius: 120, blastDmg: 110 },
     cloud: { count: 14, reach: 150, radius: 55, duration: 6, dps: 25 } },
-  // slow, long range, hits hard (still not a one-shot: 3 hits)
-  { name: 'Fart Sniper',  tag: 'SN', sound: 'sniper',  delay: 1.1,  dmg: 70, speed: 2200, spread: 0,    pellets: 1, cost: 9,   color: '#e8e8ff',
-    life: 0.9, sniper: true },
+  // slow, long range, hits hard: 2 hits knock out a healthy animal (still never one), and each shot
+  // goes through the first animal it hits (`pierce`) to hit one behind it
+  { name: 'Fart Sniper',  tag: 'SN', sound: 'sniper',  delay: 1.1,  dmg: 105, speed: 2200, spread: 0,   pellets: 1, cost: 9,   color: '#e8e8ff',
+    life: 0.9, sniper: true, pierce: 1 },
   // bubbles that bounce off cover and the arena's edge (`bounce` times) before they pop
   { name: 'Bubble Blaster', tag: 'BB', sound: 'bubble', delay: 0.24, dmg: 16, speed: 520,  spread: 0.08, pellets: 1, cost: 3,   color: '#7fd0ff',
     life: 2.2, bounce: 3, bubble: true },

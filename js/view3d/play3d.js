@@ -125,7 +125,7 @@ function mpScene() {
   const kc = !mp.me.alive && mp.killCam && mp.others.get(mp.killCam.by);
   const eye = kc ? { x: kc.x, y: kc.y, alive: false, lift: 0 } : { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, up: mp.me.up, lift: leapHeight(mp.me.fx.leap) * 70 + upLift(mp.me) };
   return { world: MULTIPLAYER.world, actors, storm: mp.snap.st, first: view3dMode === 'first' && !kc, yaw: fp.yaw,
-           objective: objectiveOf(mp.snap), // the zone or the bean (mp/modes.js)
+           objective: objectiveOf(mp.snap), pitch: fp.pitch, // the zone or the bean (mp/modes.js); looking up or down (fp.js)
            me: eye,
            blips: [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)).map(o => ({ x: o.x, y: o.y, color: o.c })) };
 }
@@ -137,7 +137,7 @@ const upLift = b => { const o = b.up ? standingOn(b.x, b.y) : null; return o ? O
 function classicScene() {
   const alive = state === 'play';
   return {
-    world: CLASSIC_WORLD, enemies, storm: null, first: view3dMode === 'first', yaw: fp.yaw,
+    world: CLASSIC_WORLD, enemies, storm: null, first: view3dMode === 'first', yaw: fp.yaw, pitch: fp.pitch,
     me: { x: player.x, y: player.y, alive, up: player.up, lift: leapHeight(player.fx.leap) * 70 + upLift(player) },
     actors: [{ id: 'me', x: player.x, y: player.y, a: aimAngle(), an: myAnimal, g: player.gun, facing: player.facing,
                fx: fxBits(player.fx), al: alive ? 1 : 0, gas: player.gas, hp: player.hp, color: '#ffffff', name: 'You', pw: powerBits(player.pw),
