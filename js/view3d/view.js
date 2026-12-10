@@ -439,5 +439,8 @@ const view3d = (() => {
     return { x: last.x + d.x * 2000, y: last.y + d.z * 2000 };
   }
 
-  return { init, render, show, toScreen, pick, aimHeight: AIM_HEIGHT, models, get ready() { return !!renderer; }, get scene() { return scene; } };
+  // First person: how far left (-) or right (+) of straight ahead screen column sx looks, as an angle.
+  const screenAngle = sx => (renderer ? Math.atan((sx / W * 2 - 1) * Math.tan(camera.fov * Math.PI / 360) * camera.aspect) : 0);
+
+  return { init, render, show, toScreen, pick, screenAngle, aimHeight: AIM_HEIGHT, models, get ready() { return !!renderer; }, get scene() { return scene; } };
 })();

@@ -45,9 +45,7 @@ cv.addEventListener('pointerdown', e => {
     if (e.button === 2) { requestSkill(); return; } // right-click: animal skill (skills/skills.js)
     if (e.button !== 0) return;
   }
-  const used = screenTap(p.x, p.y);
-  if (isMouse && fpWantsLock()) fpLock(); // first person: a click grabs the mouse to look around with
-  if (used) return;
+  if (screenTap(p.x, p.y)) return;
   if (isMouse) { mouse.down = true; try { cv.setPointerCapture(e.pointerId); } catch (err) {} } // hear the release even outside the window
   else grabStick(e.pointerId, p);
 });

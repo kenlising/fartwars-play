@@ -3,8 +3,9 @@
 //
 // The rules are still flat (2D). Looking around only turns one angle, fp.yaw: the way you
 // face on the map. You aim where you look, so your shots go straight out from the middle.
-//   Mouse: click to grab the mouse, then move it to look (Esc lets it go)
-//          (if the browser won't let the game grab it: push the mouse to a side of the screen)
+//   Mouse: point at things with the mouse pointer and click to shoot; push it to a screen edge to
+//          turn. Or press L for mouse-look: the mouse turns you and you shoot where the crosshair is
+//          (Esc lets go).
 //   Keys:  WASD walk and strafe the way you look, ← → turn
 //   Touch: left stick walks the way you look; right stick turns (push it sideways) and fires
 //
@@ -40,6 +41,11 @@ function fpUnlock() {
   if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
 }
 
+// L: mouse-look on or off (first person, with a mouse).
+addEventListener('keydown', e => {
+  if ((e.key === 'l' || e.key === 'L') && !e.repeat && fpOn() && !touchMode) { if (fp.locked) fpUnlock(); else if (fpWantsLock()) fpLock(); }
+});
+
 // Esc pressed just as the mouse was let go: that press was for the mouse, not for leaving.
 const fpJustUnlocked = () => fp.locked || performance.now() - fp.unlockedAt < 400;
 
@@ -56,22 +62,34 @@ document.addEventListener('pointerlockchange', () => {
 function fpKick() { fp.kick = 1; }
 
 function fpUpdate(dt, me, targets, gunSpeed) {
-  // turning: the grabbed mouse, the arrow keys, the right stick, or (mouse not grabbed) the
-  // mouse held near the left or right edge
-  // (aim friction: the mouse turns you a bit slower while the crosshair is on someone, so it's
-  // easier to stay on them)
-  let turn = fp.look * FP_SENSITIVITY * (fp.target ? 0.6 : 1);
+  // Two ways to aim with a mouse:
+  //   mouse grabbed (click once): move the mouse to look around; you shoot where the crosshair is
+  //   mouse not grabbed (Esc, or the browser won't allow it): point at things with the mouse
+  //     pointer and click; the view only turns when you push the pointer right to an edge
+  const free = !touchMode && !fp.locked;
+  let want = fp.look * FP_SENSITIVITY;
   fp.look = 0;
-  turn += ((keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0)) * FP_TURN_SPEED * dt;
-  if (touchMode) turn += stickVector(touch.aim).x * FP_TURN_SPEED * dt;
-  else if (!fp.locked) {
+  want += ((keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0)) * FP_TURN_SPEED * dt;
+  if (touchMode) want += stickVector(touch.aim).x * FP_TURN_SPEED * dt;
+  else if (free) {
     const off = (mouse.x - W / 2) / (W / 2);
-    if (Math.abs(off) > 0.3) turn += Math.sign(off) * (Math.abs(off) - 0.3) / 0.7 * FP_TURN_SPEED * dt;
+    if (Math.abs(off) > 0.85) want += Math.sign(off) * (Math.abs(off) - 0.85) / 0.15 * FP_TURN_SPEED * 0.7 * dt;
+  }
+  // where the aim line points: straight ahead, or (pointer aiming) through the mouse pointer
+  const lineOf = () => fp.yaw + (free ? view3d.screenAngle(mouse.x) : 0);
+  // aim friction: while you're on someone, turning TOWARDS them is a bit slower, so you don't
+  // swing past; turning away is never held back
+  let turn = want;
+  if (fp.target && want) {
+    const towards = Math.sign(want) === Math.sign(Math.atan2(Math.sin(Math.atan2(fp.target.y - me.y, fp.target.x - me.x) - lineOf()),
+                                                               Math.cos(Math.atan2(fp.target.y - me.y, fp.target.x - me.x) - lineOf())));
+    if (towards) turn *= 0.6;
   }
   fp.yaw = Math.atan2(Math.sin(fp.yaw + turn), Math.cos(fp.yaw + turn));
   fp.kick = Math.max(0, fp.kick - dt * 6);
+  const line = lineOf();
 
-  // aiming: straight ahead, snapped onto a target near the crosshair (and ahead of it if it's moving).
+  // aiming: along the aim line, snapped onto a target near it (and ahead of it if it's moving).
   // "Near" is generous, and more so the closer they are (as they look bigger): about 12 degrees
   // either side at a normal distance with a mouse, 17 on phones.
   trackTargets(targets);
@@ -80,17 +98,26 @@ function fpUpdate(dt, me, targets, gunSpeed) {
     const d = Math.hypot(t.x - me.x, t.y - me.y);
     if (d > 950) continue;
     const cone = Math.atan2(touchMode ? 64 : 46, d) + (touchMode ? 0.08 : 0.05) + (t === fp.target ? 0.04 : 0); // (stickier once locked)
-    const gap = angleGap(Math.atan2(t.y - me.y, t.x - me.x), fp.yaw);
-    const score = gap / cone + d / 2000; // closest to the crosshair first, then nearest
+    const gap = angleGap(Math.atan2(t.y - me.y, t.x - me.x), line);
+    const score = gap / cone + d / 2000; // closest to the aim line first, then nearest
     if (gap < cone && score < bestScore) { best = t; bestScore = score; }
   }
+  // turning away hard enough lets go of a target straight away
+  if (best && want && Math.abs(want) > 0.01) {
+    const a = Math.atan2(best.y - me.y, best.x - me.x), off = Math.atan2(Math.sin(a - line), Math.cos(a - line));
+    if (Math.sign(off) !== Math.sign(want) && Math.abs(off) > 0.05) best = null;
+  }
   fp.target = best;
-  if (!best) return { aim: fp.yaw, x: me.x + Math.cos(fp.yaw) * 600, y: me.y + Math.sin(fp.yaw) * 600 };
-  const p = leadPoint(me.x, me.y, best, gunSpeed);
-  const aim = Math.atan2(p.y - me.y, p.x - me.x);
-  // aim pull: the view drifts gently onto them too (more on phones), so the crosshair follows them
-  fp.yaw = turnToward(fp.yaw, aim, dt, touchMode ? 2.4 : 1.1);
-  return { aim, x: p.x, y: p.y };
+  let aim = line, x = me.x + Math.cos(line) * 600, y = me.y + Math.sin(line) * 600;
+  if (best) {
+    const p = leadPoint(me.x, me.y, best, gunSpeed);
+    aim = Math.atan2(p.y - me.y, p.x - me.x); x = p.x; y = p.y;
+    // aim pull (crosshair aiming only): the view drifts gently onto them, unless you're turning away
+    const off = Math.atan2(Math.sin(aim - line), Math.cos(aim - line));
+    if (!free && (!want || Math.sign(want) === Math.sign(off))) fp.yaw = turnToward(fp.yaw, fp.yaw + off, dt, touchMode ? 2.4 : 1.1);
+  }
+  fp.aimAt = { x, y, free }; // (where the crosshair goes: drawFpOverlay)
+  return { aim, x, y };
 }
 
 // Walking in first person: WASD and the left stick go the way you look
@@ -108,31 +135,50 @@ const fpFiring = () => (touchMode ? !!touch.aim : mouse.down || !!keys[' ']);
 // The crosshair, a red edge when you're hurt, the radar, and a hint to grab the mouse.
 // me: you { x, y, alive }   blips: everyone else [{ x, y, color }]
 function drawFpOverlay(me, blips, hurt) {
-  const cx = W / 2, cy = H / 2;
-  if (me.alive) { // crosshair: red on a target, with who it is and their health underneath
+  // the crosshair goes where your shots go: on the mouse pointer when you point to aim, otherwise
+  // on the aim line at gun height (a little below the middle: shots fly at gun height, not eye height)
+  let cx = W / 2, cy = H / 2;
+  if (fp.aimAt && fp.aimAt.free) { cx = mouse.x; cy = mouse.y; }
+  else if (fp.aimAt) {
+    const ahead = { x: me.x + (fp.aimAt.x - me.x) * 0.5, y: me.y + (fp.aimAt.y - me.y) * 0.5 };
+    const p = view3d.toScreen(ahead.x, ahead.y, view3d.aimHeight);
+    if (!p.behind) { cx = p.x; cy = clamp(p.y, H * 0.3, H * 0.8); }
+  }
+  if (me.alive) {
     const c = fp.target ? '#ff5252' : '#ffffff';
-    ctx.globalAlpha = 0.85;
+    ctx.globalAlpha = 0.9;
     ring(cx, cy, 9 + fp.kick * 5, c, 2);
     circle(cx, cy, 2, c);
-    if (fp.target) { // corner brackets: locked on
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { // little ticks, easy to see on any background
       ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath();
-      for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(cx + sx * 16, cy + sy * 22); ctx.lineTo(cx + sx * 22, cy + sy * 22); ctx.lineTo(cx + sx * 22, cy + sy * 16); }
-      ctx.stroke();
-      const t = fp.target, max = t.maxHp || PLAYER.maxHp;
-      if (t.n) { textStyle(12, '#fff', { bold: true, align: 'center' }); shadowText(t.n, cx, cy + 28, t.c || '#fff'); }
-      if (typeof t.hp === 'number') drawBar(cx - 22, cy + (t.n ? 44 : 30), 44, 4, Math.max(0, t.hp) / max, '#ff5252');
+      ctx.moveTo(cx + dx * 13, cy + dy * 13); ctx.lineTo(cx + dx * 19, cy + dy * 19); ctx.stroke();
+    }
+    const t = fp.target;
+    if (t) { // locked on: brackets round them, with who it is and their health underneath
+      const at = view3d.toScreen(t.x, t.y, view3d.aimHeight + 10);
+      if (!at.behind) {
+        const s = Math.max(16, (t.r || PLAYER.radius) * MODEL_SCALE * 1.5 * at.s);
+        ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          ctx.moveTo(at.x + sx * s * 0.6, at.y + sy * s); ctx.lineTo(at.x + sx * s, at.y + sy * s); ctx.lineTo(at.x + sx * s, at.y + sy * s * 0.6);
+        }
+        ctx.stroke();
+        const max = t.maxHp || PLAYER.maxHp;
+        if (t.n) { textStyle(12, '#fff', { bold: true, align: 'center' }); shadowText(t.n, at.x, at.y + s + 4, t.c || '#fff'); }
+        if (typeof t.hp === 'number') drawBar(at.x - 22, at.y + s + (t.n ? 20 : 6), 44, 4, Math.max(0, t.hp) / max, '#ff5252');
+      }
     }
     ctx.globalAlpha = 1;
   }
   if (hurt > 0) { // ouch: the edges flash red
-    const g = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.7);
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
     g.addColorStop(0, 'rgba(255, 0, 0, 0)'); g.addColorStop(1, `rgba(255, 30, 30, ${Math.min(0.55, hurt * 2.5)})`);
     box(0, 0, W, H, g);
   }
   drawRadar(me, blips);
-  if (!touchMode && !fp.locked && state === 'mp') {
-    textStyle(15, '#fff', { bold: true, align: 'center' });
-    shadowText('Click to look around with the mouse (Esc lets it go)', cx, cy + 40, '#fff');
+  if (!touchMode && !fp.locked) {
+    textStyle(13, '#fff', { bold: true, align: 'center' });
+    shadowText('Point and click to shoot · push to an edge (or ← →) to turn · L: mouse-look', W / 2, H - (touchMode ? 250 : 92), '#fff');
   }
 }
 

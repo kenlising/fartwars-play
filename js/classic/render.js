@@ -3,6 +3,7 @@
 function draw() {
   if (!showing3d()) view3d.show(false); // the 3D view: only while a game is played in 3D (view3d/play3d.js)
   if (fp.locked && !fpOn()) fpUnlock(); // (first person over, or paused: give the mouse back)
+  cv.style.cursor = fpOn() && !touchMode && !fp.locked ? 'none' : ''; // (pointing in first person: the drawn crosshair is the pointer)
   if (state === 'menu3d') return drawMenu3d();                // the 3D menu (view3d/play3d.js)
   if (state === 'mp' || state === 'mpmenu') return mpDraw(); // multiplayer and 3D Brawl (mp/draw.js)
   if (state === 'look') return drawLook();                    // choosing an animal (screens/look.js)

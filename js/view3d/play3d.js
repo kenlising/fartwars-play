@@ -72,7 +72,7 @@ function drawMenu3d() {
     ctx.fillText(loading3d, W / 2, L.textY, W - 20);
   } else if (L.textY + 40 < H) {
     drawLines(view3dChoice === 'first'
-      ? (touchMode ? ['Left thumb: walk · Right thumb: turn & fart'] : ['Click, then move the mouse to look', 'WASD walk · Click fart · Esc frees the mouse'])
+      ? (touchMode ? ['Left thumb: walk · Right thumb: turn & fart'] : ['Point with the mouse and click to fart', 'WASD walk · ← → turn · L: mouse-look'])
       : (touchMode ? ['Left thumb: move · Right thumb: aim & fart'] : ['WASD move · Mouse aim · Click fart']), L.textY, 14, '#999');
   }
 }
