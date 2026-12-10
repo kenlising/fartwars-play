@@ -30,6 +30,7 @@ function updatePlayer(dt) {
   player.pw.speed -= dt; player.pw.damage -= dt;
   if ((player.pw.shieldT -= dt) <= 0) player.pw.shield = 0;
   updateFacing(player, px, py, dt);
+  player.up = player.fx.up = !!standingOn(player.x, player.y); // on top of something? (world/maps.js)
   updateTouchAim();
   if (fpOn()) { fpAim = fpUpdate(dt, player, inSight(), GUNS[player.gun].speed); player.facing = fp.yaw; } // first person (view3d/fp.js)
   gunKeys();
@@ -69,7 +70,7 @@ function damagePlayer(amount) {
 // ---------- aiming ----------
 
 // Enemies you can shoot at: not hidden behind cover (aim help only locks onto these).
-const inSight = () => (obstacles.length ? enemies.filter(e => lineClear(player.x, player.y, e.x, e.y)) : enemies);
+const inSight = () => (obstacles.length ? enemies.filter(e => lineClear(player.x, player.y, e.x, e.y, obstacles, player.up)) : enemies);
 
 // Where the mouse (or the fire stick's aim) points, in arena units (the mouse itself is in screen units).
 // In 3D: through the 3D camera; in first person, wherever you look (view3d/).

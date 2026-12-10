@@ -31,6 +31,8 @@ https://kenlising.github.io/fartwars-play/
 - **Power-ups** to fight over: 👟 Speed Boots, 💥 Double Damage and 🛡️ Shield Bubble.
 - **Kill cam**: when you're knocked out, the camera shows who got you and from where, with the
   gun they used and the health they had left.
+- **Climbing**: walk into a crate, hay bale, rock or ice block to climb on top. Up there you shoot
+  over low cover, but you're out in the open. Walls, trees and barrels can't be climbed.
 - **Changing cover**: wooden crates break after enough hits (and come back later). **Jump pads**
   fling you across the map, over cover, and **secret tunnels** take you from one end to the other.
 - **Health**: 150, and it slowly comes back after 4 seconds out of a fight. No gun knocks out a

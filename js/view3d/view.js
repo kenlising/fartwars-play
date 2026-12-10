@@ -176,8 +176,10 @@ const view3d = (() => {
       const moved = dt > 0 ? Math.hypot(p.x - m.px, p.y - m.py) / dt : 0;
       m.speed += (Math.min(moved, 900) - m.speed) * Math.min(1, dt * 10);
       m.px = p.x; m.py = p.y;
-      const lift = own && own.leap ? leapHeight(own.leap) * 70 : bits & FX_BITS.leap ? 40 : 0;
-      m.lift += (lift - m.lift) * (me ? 1 : Math.min(1, dt * 12));
+      // up in the air (a leap or a jump pad), or standing on top of something it climbed (world/maps.js)
+      const on = bits & FX_BITS.up ? standingOn(p.x, p.y) : null;
+      const lift = own && own.leap ? leapHeight(own.leap) * 70 : bits & FX_BITS.leap ? 40 : on ? OBSTACLE_KINDS[on.kind].h / MODEL_SCALE : 0;
+      m.lift += (lift - m.lift) * (own && own.leap ? 1 : Math.min(1, dt * 10)); // (climbing up and down is smooth)
       const sneaking = !!(bits & FX_BITS.sneak);
       animateAnimal(m, {
         x: p.x, y: p.y, facing: p.facing ?? Math.PI / 2, aim: p.a || 0, gun: GUNS[p.g] ? p.g : 0,

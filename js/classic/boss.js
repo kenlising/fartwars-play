@@ -77,7 +77,7 @@ const bossWeak = e => !!(e.boss && e.boss.dizzy > 0);
 function updateFoeShots(dt) {
   for (const s of foeShots) {
     s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-    if (obstacleAt(s.x, s.y) || outsideArena(s.x, s.y, CLASSIC_WORLD.w, CLASSIC_WORLD.h)) { s.life = 0; burst(s.x, s.y, '#9a4a2a', 4, 100); continue; }
+    if (shotBlocker(s.x, s.y) || outsideArena(s.x, s.y, CLASSIC_WORLD.w, CLASSIC_WORLD.h)) { s.life = 0; burst(s.x, s.y, '#9a4a2a', 4, 100); continue; }
     if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 7) { s.life = 0; damagePlayer(s.dmg); }
   }
   foeShots = foeShots.filter(s => s.life > 0);

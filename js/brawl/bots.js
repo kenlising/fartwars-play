@@ -155,7 +155,7 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
       }
     }
     // can it shoot them, or is cover in the way? (world/maps.js)
-    const clear = !foe || lineClear(b.x, b.y, foe.x, foe.y, S.obstacles);
+    const clear = !foe || lineClear(b.x, b.y, foe.x, foe.y, S.obstacles, p.up); // (up high: over low cover)
     // hurt: duck behind cover while resting between bursts, and heal up there (health comes back out of a fight)
     const hurt = p.hp < PLAYER.maxHp * 0.6;
     const cover = foe && hurt && b.burstT >= 1 && coverSpot(b.x, b.y, foe.x, foe.y, 240, S.obstacles);

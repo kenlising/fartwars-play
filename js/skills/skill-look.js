@@ -53,7 +53,7 @@ function fxLook(bits, leap, isMe) {
   return {
     alpha: sneaking ? (isMe ? 0.4 : 0) : 1, // invisible to everyone else (you see a ghost of yourself)
     hideLabel: !!(sneaking && !isMe),
-    lift: leap ? leapHeight(leap) * 40 : (bits & FX_BITS.leap ? 25 : 0),
+    lift: leap ? leapHeight(leap) * 40 : (bits & FX_BITS.leap ? 25 : bits & FX_BITS.up ? 10 : 0), // (up: standing on top of something)
   };
 }
 

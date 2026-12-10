@@ -8,7 +8,7 @@ function updateBullets(dt) {
   for (const b of bullets) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     // obstacles stop shots (world/maps.js); Classic hurts barrels they hit (classic/weapons.js)
-    const wall = b.life > 0 && obstacleAt(b.x, b.y);
+    const wall = b.life > 0 && shotBlocker(b.x, b.y, obstacles, b.up); // (shots from up high fly over low cover)
     if (wall && b.bounce > 0) bounceShot(b, wall); // (bubbles bounce off cover: world/maps.js)
     else if (wall) { b.life = 0; b.wall = wall; burst(b.x, b.y, OBSTACLE_KINDS[wall.kind].dark, 3, 90); }
     if (b.bounce > 0 && currentMap.w && state !== 'swarm' && outsideArena(b.x, b.y, currentMap.w, currentMap.h, 0)) bounceShot(b, null, currentMap.w, currentMap.h); // (...and off the edge)

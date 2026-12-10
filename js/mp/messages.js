@@ -111,6 +111,7 @@ function onEvent(e) {
         bullets.push({ id: chk.num(b[0], 0, 1e12), x: WX(b[1]), y: WY(b[2]), vx: chk.num(b[3], -3000, 3000), vy: chk.num(b[4], -3000, 3000),
                        life: chk.num(b[5], 0, 3), color: g.color, rocket: g.rocket || null, hit: new Set(),
                        bounce: g.bounce || 0, bubble: !!g.bubble, sniper: !!g.sniper, // (bubbles bounce: world/maps.js)
+                       up: mine ? !!mp.me.up : !!((mp.others.get(chk.id(e.p)) || {}).fx & FX_BITS.up), // (fired from on top of something)
                        mine, dmg: g.dmg }); // for damage numbers
       }
       capList(bullets, 500);

@@ -89,6 +89,7 @@ function update(dt) {
   if (state !== 'play') return;
 
   updatePlayer(dt);
+  markClimbers(obstacles, [player, ...enemies]); // (climbed cover doesn't block shots: world/maps.js)
   updateCamera();
   updateBullets(dt);
   updateEnemies(dt);

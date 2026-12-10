@@ -72,7 +72,7 @@ function drawMenu3d() {
     ctx.fillText(loading3d, W / 2, L.textY, W - 20);
   } else if (L.textY + 40 < H) {
     drawLines(view3dChoice === 'first'
-      ? (touchMode ? ['Left thumb: walk · Right thumb: turn & fart'] : ['Point with the mouse and click to fart', 'WASD walk · ← → turn · L: mouse-look'])
+      ? (touchMode ? ['Left thumb: walk · Right thumb: drag to turn, hold to fart'] : ['Point with the mouse and click to fart', 'WASD walk · ← → turn · L: mouse-look'])
       : (touchMode ? ['Left thumb: move · Right thumb: aim & fart'] : ['WASD move · Mouse aim · Click fart']), L.textY, 14, '#999');
   }
 }
@@ -120,19 +120,22 @@ function mpScene() {
   }
   // knocked out: the kill cam watches whoever got you, over their shoulder (mp/draw.js draws the rest)
   const kc = !mp.me.alive && mp.killCam && mp.others.get(mp.killCam.by);
-  const eye = kc ? { x: kc.x, y: kc.y, alive: false, lift: 0 } : { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, lift: leapHeight(mp.me.fx.leap) * 70 };
+  const eye = kc ? { x: kc.x, y: kc.y, alive: false, lift: 0 } : { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, lift: leapHeight(mp.me.fx.leap) * 70 + upLift(mp.me) };
   return { world: MULTIPLAYER.world, actors, storm: mp.snap.st, first: view3dMode === 'first' && !kc, yaw: fp.yaw,
            objective: objectiveOf(mp.snap), // the zone or the bean (mp/modes.js)
            me: eye,
            blips: [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak)).map(o => ({ x: o.x, y: o.y, color: o.c })) };
 }
 
+// How much higher your eyes are when you're standing on top of something (world/maps.js).
+const upLift = b => { const o = b.up ? standingOn(b.x, b.y) : null; return o ? OBSTACLE_KINDS[o.kind].h / MODEL_SCALE : 0; };
+
 // Classic: you against the waves.
 function classicScene() {
   const alive = state === 'play';
   return {
     world: CLASSIC_WORLD, enemies, storm: null, first: view3dMode === 'first', yaw: fp.yaw,
-    me: { x: player.x, y: player.y, alive, lift: leapHeight(player.fx.leap) * 70 },
+    me: { x: player.x, y: player.y, alive, lift: leapHeight(player.fx.leap) * 70 + upLift(player) },
     actors: [{ id: 'me', x: player.x, y: player.y, a: aimAngle(), an: myAnimal, g: player.gun, facing: player.facing,
                fx: fxBits(player.fx), al: alive ? 1 : 0, gas: player.gas, hp: player.hp, color: '#ffffff', name: 'You', pw: powerBits(player.pw),
                me: true, myFx: player.fx, hurt: player.hurt > 0 }],

@@ -208,7 +208,7 @@ function createHost(out, opts = {}) {
     p.cd = g.delay;
     const m = muzzle(p.x, p.y, p.aim);
     const list = makeShots(g, m, p.aim, p.tx, p.ty).map(s => {
-      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun, bounce: g.bounce || 0 };
+      const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun, bounce: g.bounce || 0, up: !!p.up }; // (up: fired from on top of something)
       S.bullets.push(b);
       return [b.id, r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.life)];
     });
@@ -284,7 +284,7 @@ function createHost(out, opts = {}) {
         }
       }
       // cover stops shots: rockets burst against it, other shots hurt barrels
-      const wall = b.life > 0 && !b.done && obstacleAt(b.x, b.y, S.obstacles);
+      const wall = b.life > 0 && !b.done && shotBlocker(b.x, b.y, S.obstacles, b.up); // (world/maps.js: low cover is no use against someone up high)
       if (wall && b.bounce > 0) bounceShot(b, wall); // (bubbles bounce off cover...)
       else if (wall) {
         if (isRocket) { explode(b); b.done = true; } else hurtObstacle(wall, GUNS[b.gun].dmg, b.owner);
@@ -414,7 +414,7 @@ function createHost(out, opts = {}) {
         hp: Math.max(0, Math.round(p.hp)), gas: Math.round(p.gas), g: p.gun,
         o: p.owned.map(Number), al: p.alive ? 1 : 0, rt: r1(p.respawnT), pr: p.protect > 0 ? 1 : 0,
         s: Math.round(p.score * 10) / 10, k: p.kills, d: p.deaths, sq: p.spawnSeq,
-        fx: skills.bits(p) | (p.air ? FX_BITS.leap : 0), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
+        fx: skills.bits(p) | (p.air ? FX_BITS.leap : 0) | (p.up ? FX_BITS.up : 0), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
         tm: p.team, // team (-1: none)
         pw: (p.pw.speed > 0 ? 1 : 0) | (p.pw.damage > 0 ? 2 : 0) | (p.pw.shield > 0 ? 4 : 0), sh: Math.round(p.pw.shield), // power-ups
       })),
@@ -460,6 +460,10 @@ function createHost(out, opts = {}) {
       }
     }
     skills.update(dt);
+    // who's standing on top of something (worked out here, so nobody can pretend), and so which
+    // climbable cover has someone on it (world/maps.js)
+    for (const p of S.players.values()) p.up = p.alive && !!standingOn(p.x, p.y, S.obstacles);
+    markClimbers(S.obstacles, [...S.players.values()].filter(p => p.alive));
     updateObstacles(dt);
     objective.update(dt);
     updateBullets(dt);

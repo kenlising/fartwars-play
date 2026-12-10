@@ -180,7 +180,7 @@ function mpUpdate(dt) {
   let aim, tx, ty, firing;
   // fire stick: auto-aims at the nearest other player you can see (not sneaking Foxes)
   // players the aim help may lock onto: visible (not sneaking) and not behind cover (world/maps.js)
-  const seen = [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak) && lineClear(me.x, me.y, o.x, o.y));
+  const seen = [...mp.others.values()].filter(o => o.al && !(o.fx & FX_BITS.sneak) && lineClear(me.x, me.y, o.x, o.y, obstacles, me.up));
   const first = view3dMode === 'first' && mp.view3d; // first person (view3d/fp.js): you aim where you look
   const ta = first ? null : touchAim(me.x, me.y, seen, GUNS[player.gun].speed);
   if (first) {
@@ -238,6 +238,7 @@ function mpUpdate(dt) {
     if (fx.leap && fx.leap.pad) skillMoment('leap', me.x, me.y); // BOING!
   }
   if (me.alive) updateFacing(me, px, py, dt);
+  me.up = fx.up = me.alive && !!standingOn(me.x, me.y); // on top of something? (world/maps.js)
   if (first) me.facing = fp.yaw; // (first person: your body faces where you look, for everyone else)
   player.x = me.x; player.y = me.y;
   if (fx.hib > 0) firing = false; // or shoot
@@ -262,6 +263,7 @@ function mpUpdate(dt) {
   if (firing && me.alive && player.gas < shotCost(fx, GUNS[player.gun])) outOfGas(me.x, me.y);
 
   // visual-only projectiles and carrots (the host decides what they hit)
+  markClimbers(obstacles, [...(me.alive ? [me] : []), ...[...mp.others.values()].filter(o => o.al)]); // (climbed cover doesn't block shots)
   updateBullets(dt);
   updateCarrots(dt);
   bullets = bullets.filter(b => b.life > 0);

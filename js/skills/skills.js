@@ -58,10 +58,10 @@ function tickFx(fx, dt) {
 }
 
 // The same timers as one number, for sending over the network (and drawing other players).
-const FX_BITS = { nine: 1, hib: 2, free: 4, sneak: 8, leap: 16, dash: 32 };
+const FX_BITS = { nine: 1, hib: 2, free: 4, sneak: 8, leap: 16, dash: 32, up: 64 }; // (up: standing on top of something, world/maps.js)
 function fxBits(fx) {
   return (fx.nine > 0 ? 1 : 0) | (fx.hib > 0 ? 2 : 0) | (fx.free > 0 ? 4 : 0) |
-         (fx.sneak > 0 ? 8 : 0) | (fx.leap ? 16 : 0) | (fx.dash ? 32 : 0);
+         (fx.sneak > 0 ? 8 : 0) | (fx.leap ? 16 : 0) | (fx.dash ? 32 : 0) | (fx.up ? 64 : 0);
 }
 
 // ---------- the rules (the same in Classic and on the multiplayer host) ----------

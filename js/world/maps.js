@@ -13,18 +13,19 @@
 // The middle is kept clear: it's where Classic starts you.
 //   box:    { k: kind, x, y, w, h }      circle: { k: kind, x, y, r }
 
+// climb: low enough to climb onto (walk into it and you go up on top: see `standingOn` below)
 const OBSTACLE_KINDS = {
   //          2D/3D colours                               height in 3D
-  crate:   { color: '#b07a3e', dark: '#7a5226',             h: 56 },
-  hay:     { color: '#e2c165', dark: '#b8963c',             h: 46 },
-  rock:    { color: '#9a9a92', dark: '#6e6e66',             h: 50 },
+  crate:   { color: '#b07a3e', dark: '#7a5226',             h: 56, climb: true },
+  hay:     { color: '#e2c165', dark: '#b8963c',             h: 46, climb: true },
+  rock:    { color: '#9a9a92', dark: '#6e6e66',             h: 50, climb: true },
   wall:    { color: '#a8a39a', dark: '#77726a',             h: 62 },
   barrel:  { color: '#c0392b', dark: '#7d241b',             h: 44, boom: true },
   pine:    { color: '#2f7a3c', dark: '#5a3a22',             h: 150 },
-  ice:     { color: '#bfe6ff', dark: '#86b8da',             h: 52 },
+  ice:     { color: '#bfe6ff', dark: '#86b8da',             h: 52, climb: true },
   snowman: { color: '#f7fbff', dark: '#c9d6e2',             h: 70 },
   cactus:  { color: '#4f9a4a', dark: '#336b30',             h: 80 },
-  metal:   { color: '#7f8c99', dark: '#55606b',             h: 60 },
+  metal:   { color: '#7f8c99', dark: '#55606b',             h: 60, climb: true },
 };
 
 // Each map's look. floor/grid/border: the 2D arena. The rest: the 3D world (sky and fog,
@@ -186,11 +187,40 @@ const mapLabel = () => '🗺️ Map: ' + (mapChoice === 'random' ? 'Random' : MA
 
 // ---------- the rules: bumping into obstacles and shots hitting them ----------
 
+// ---------- climbing ----------
+// Low obstacles (climb: true) can be climbed: walk into one and you go up on top. Up there you
+// shoot over low cover, but you're out in the open: a climbable obstacle with someone standing on
+// it doesn't block shots (they hit the climber instead). Walls, trees and barrels can't be climbed.
+const climbable = o => !o.down && !!OBSTACLE_KINDS[o.kind].climb;
+const insideFootprint = (o, x, y, pad = 0) => (o.r ? Math.hypot(x - o.x, y - o.y) < o.r + pad
+  : Math.abs(x - o.x) < o.w / 2 + pad && Math.abs(y - o.y) < o.h / 2 + pad);
+
+// The climbable obstacle (x, y) is standing on, or null.
+function standingOn(x, y, list = obstacles) {
+  for (const o of list) if (climbable(o) && insideFootprint(o, x, y)) return o;
+  return null;
+}
+
+// Marks which climbable obstacles have someone standing on them (o.occ). bodies: [{ x, y }]
+function markClimbers(list, bodies) {
+  for (const o of list) o.occ = climbable(o) && bodies.some(b => insideFootprint(o, b.x, b.y, -2));
+}
+
+// Does an obstacle block a shot at (x, y)? up: the shot was fired from on top of something
+// (it flies over low cover). Climbable cover someone is standing on doesn't block either.
+function shotBlocker(x, y, list = obstacles, up = false) {
+  for (const o of list) {
+    if (o.down || (climbable(o) && (up || o.occ))) continue;
+    if (insideFootprint(o, x, y)) return o;
+  }
+  return null;
+}
+
 // Pushes a round body of radius r at (body.x, body.y) out of any obstacle it overlaps
-// (sliding along it, so you can walk round cover).
+// (sliding along it, so you can walk round cover). Climbable ones it walks up onto instead.
 function pushOut(body, r, list = obstacles) {
   for (const o of list) {
-    if (o.down) continue;
+    if (o.down || climbable(o)) continue;
     if (o.r) {
       const dx = body.x - o.x, dy = body.y - o.y, d = Math.hypot(dx, dy), m = o.r + r;
       if (d >= m) continue;
@@ -221,10 +251,11 @@ function obstacleAt(x, y, list = obstacles, pad = 0) {
 }
 
 // Can a shot fly straight from (ax, ay) to (bx, by) without hitting an obstacle?
-function lineClear(ax, ay, bx, by, list = obstacles) {
+// up: fired from on top of something (low cover doesn't get in the way).
+function lineClear(ax, ay, bx, by, list = obstacles, up = false) {
   const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy || 1;
   for (const o of list) {
-    if (o.down) continue;
+    if (o.down || (climbable(o) && (up || o.occ))) continue;
     if (o.r) { // closest point of the line to the circle's centre
       const t = clamp(((o.x - ax) * dx + (o.y - ay) * dy) / len2, 0, 1);
       if (Math.hypot(ax + dx * t - o.x, ay + dy * t - o.y) < o.r) return false;

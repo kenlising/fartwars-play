@@ -210,7 +210,7 @@ function updateObstacles3d(arena, list, fadeFor = null) {
     if (!o) return;
     if (g.userData.scorch) { g.children.forEach(c => { c.visible = c === g.userData.scorch ? o.down : !o.down; }); }
     const halfX = o.r || o.w / 2, halfY = o.r || o.h / 2, reach = OBSTACLE_KINDS[o.kind].h * 0.9 + 40;
-    const hides = !!fadeFor && Math.abs(o.x - fadeFor.x) < halfX + 30 && o.y + halfY > fadeFor.y - 10 && o.y - halfY < fadeFor.y + reach;
+    const hides = !!fadeFor && !insideFootprint(o, fadeFor.x, fadeFor.y) && Math.abs(o.x - fadeFor.x) < halfX + 30 && o.y + halfY > fadeFor.y - 10 && o.y - halfY < fadeFor.y + reach;
     if (g.userData.faded === hides) return;
     g.userData.faded = hides;
     g.traverse(m => {

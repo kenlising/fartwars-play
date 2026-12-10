@@ -7,7 +7,7 @@
 //          turn. Or press L for mouse-look: the mouse turns you and you shoot where the crosshair is
 //          (Esc lets go).
 //   Keys:  WASD walk and strafe the way you look, ← → turn
-//   Touch: left stick walks the way you look; right stick turns (push it sideways) and fires
+//   Touch: left stick walks the way you look; drag the right thumb to turn (hold it to fire)
 //
 // fpUpdate(dt, me, targets, gunSpeed) each frame -> { aim, x, y }: the aim angle and the
 // spot you aim at. A target right by the crosshair gets a gentle nudge (more on phones),
@@ -21,7 +21,8 @@ const fp = {
   target: null,        // the player or enemy the crosshair is on
 };
 const FP_SENSITIVITY = 0.0032; // radians per pixel of mouse movement
-const FP_TURN_SPEED = 2.8;     // radians a second, turning with the keys or the right stick
+const FP_TURN_SPEED = 2.8;     // radians a second, turning with the keys (or holding the right thumb at the stick's edge)
+const FP_TOUCH_SENSITIVITY = 0.012; // phones: radians of turn for each unit the right thumb drags
 
 // Is the first-person view in charge right now? (a game being played in first person)
 const fpOn = () => view3dMode === 'first' && view3d.ready &&
@@ -70,8 +71,15 @@ function fpUpdate(dt, me, targets, gunSpeed) {
   let want = fp.look * FP_SENSITIVITY;
   fp.look = 0;
   want += ((keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0)) * FP_TURN_SPEED * dt;
-  if (touchMode) want += stickVector(touch.aim).x * FP_TURN_SPEED * dt;
-  else if (free) {
+  if (touchMode && touch.aim) {
+    // phones: drag the right thumb sideways to turn, like a mouse (a small drag is a small turn, so
+    // it's easy to stop right on someone); hold it at the stick's edge to keep turning. Holding fires.
+    const s = touch.aim;
+    if (s.lx !== undefined) want += (s.x - s.lx) * FP_TOUCH_SENSITIVITY;
+    s.lx = s.x;
+    const v = stickVector(s);
+    if (Math.abs(v.x) > 0.85) want += Math.sign(v.x) * (Math.abs(v.x) - 0.85) / 0.15 * FP_TURN_SPEED * 0.6 * dt;
+  } else if (free) {
     const off = (mouse.x - W / 2) / (W / 2);
     if (Math.abs(off) > 0.85) want += Math.sign(off) * (Math.abs(off) - 0.85) / 0.15 * FP_TURN_SPEED * 0.7 * dt;
   }
