@@ -31,6 +31,16 @@ function eyes(r, aim, { y = -0.15, apart = 0.36, size = 0.16, white = false } = 
   }
 }
 
+// A little cartoon "w" mouth, centred at height y (in units of r), w wide.
+function mouth(r, y, w = 0.12) {
+  ctx.strokeStyle = '#3a2020'; ctx.lineWidth = Math.max(1, r * 0.05); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(-w * r, y * r, w * r, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.arc(w * r, y * r, w * r, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+}
+
 // Rosy cartoon cheeks.
 function blush(r) {
   ctx.globalAlpha *= 0.55;
@@ -43,12 +53,18 @@ function blush(r) {
 // in units of its radius r.
 const ANIMAL_PARTS = {
   pig: {
-    back(r, a) { for (const s of [-1, 1]) tri(s * 0.25 * r, -0.85 * r, s * 0.85 * r, -0.95 * r, s * 0.7 * r, -0.35 * r, a.dark); },
+    back(r, a) {
+      for (const s of [-1, 1]) {
+        tri(s * 0.25 * r, -0.85 * r, s * 0.85 * r, -0.95 * r, s * 0.7 * r, -0.35 * r, a.dark);
+        tri(s * 0.38 * r, -0.8 * r, s * 0.72 * r, -0.86 * r, s * 0.64 * r, -0.5 * r, a.light); // pink inside
+      }
+    },
     face(r, a, aim) {
       eyes(r, aim, { y: -0.25 });
       ellipse(0, 0.3 * r, 0.4 * r, 0.28 * r, a.dark);
       ellipse(-0.14 * r, 0.3 * r, 0.07 * r, 0.11 * r, '#8a3a55');
       ellipse(0.14 * r, 0.3 * r, 0.07 * r, 0.11 * r, '#8a3a55');
+      mouth(r, 0.6, 0.09);
     },
   },
   skunk: {
@@ -62,6 +78,7 @@ const ANIMAL_PARTS = {
       ellipse(0, -0.55 * r, 0.16 * r, 0.42 * r, a.light); // white stripe
       eyes(r, aim, { y: -0.05, apart: 0.4, white: true });
       ellipse(0, 0.38 * r, 0.12 * r, 0.09 * r, '#f08aa5');
+      mouth(r, 0.48, 0.09);
     },
   },
   cat: {
@@ -74,6 +91,7 @@ const ANIMAL_PARTS = {
     face(r, a, aim) {
       eyes(r, aim, { y: -0.15 });
       tri(-0.1 * r, 0.15 * r, 0.1 * r, 0.15 * r, 0, 0.28 * r, '#e0607e');
+      mouth(r, 0.3, 0.1);
       ctx.strokeStyle = '#0008'; ctx.lineWidth = Math.max(1, r * 0.05);
       for (const s of [-1, 1]) for (const dy of [-0.06, 0.1]) {
         ctx.beginPath(); ctx.moveTo(s * 0.25 * r, 0.25 * r); ctx.lineTo(s * 0.85 * r, (0.2 + dy * 2) * r); ctx.stroke();
@@ -86,6 +104,7 @@ const ANIMAL_PARTS = {
       ellipse(0, 0.28 * r, 0.42 * r, 0.32 * r, a.light);
       eyes(r, aim, { y: -0.22 });
       ellipse(0, 0.12 * r, 0.15 * r, 0.11 * r, '#111');
+      mouth(r, 0.27, 0.1);
       for (const s of [-1, 1]) ellipse(s * 0.82 * r, -0.05 * r, 0.24 * r, 0.5 * r, a.dark, s * -0.35); // floppy ears
     },
   },
@@ -95,6 +114,7 @@ const ANIMAL_PARTS = {
       ellipse(0, 0.3 * r, 0.38 * r, 0.3 * r, a.light);
       eyes(r, aim, { y: -0.18 });
       ellipse(0, 0.18 * r, 0.14 * r, 0.1 * r, '#111');
+      mouth(r, 0.32, 0.1);
     },
   },
   frog: {
@@ -113,6 +133,7 @@ const ANIMAL_PARTS = {
       const lx = Math.cos(aim) * r * 0.05, ly = Math.sin(aim) * r * 0.05;
       for (const s of [-1, 1]) ellipse(s * 0.36 * r + lx, -0.15 * r + ly, 0.09 * r, 0.09 * r, '#fff');
       ellipse(0, 0.25 * r, 0.13 * r, 0.09 * r, a.dark);
+      mouth(r, 0.37, 0.09);
     },
   },
   fox: {
@@ -128,6 +149,7 @@ const ANIMAL_PARTS = {
       ctx.quadraticCurveTo(0.6 * r, 0.85 * r, 0, 0.98 * r); ctx.quadraticCurveTo(-0.6 * r, 0.85 * r, -0.95 * r, 0.05 * r); ctx.fill();
       eyes(r, aim, { y: -0.2 });
       ellipse(0, 0.55 * r, 0.12 * r, 0.09 * r, '#111');
+      mouth(r, 0.66, 0.08);
     },
   },
   bunny: {
@@ -164,6 +186,7 @@ function drawAnimal(index, r, aim = Math.PI / 2, { flash = false, outline = null
   if (spin) { ctx.save(); ctx.rotate(spin); }
   parts.back(r, a);
   circle(0, 0, r, a.fur);
+  ellipse(-0.35 * r, -0.45 * r, 0.42 * r, 0.25 * r, 'rgba(255, 255, 255, 0.18)', -0.5); // a soft shine
   if (outline) ring(0, 0, r, outline, Math.max(2, r * 0.18));
   else ring(0, 0, r, '#ffffff38', Math.max(1, r * 0.06)); // so dark animals show up on the dark ground
   parts.face(r, a, aim);

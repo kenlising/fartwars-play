@@ -11,7 +11,7 @@
 // ---------- shared parts ----------
 
 // Two big shiny eyes on the front of the head. white: white eyeballs (for dark faces).
-function eyes3d(head, { x = 8.4, y = 2.5, apart = 4.8, size = 2.9, white = false, pupil = '#111111' } = {}) {
+function eyes3d(head, { x = 8.2, y = 3.2, apart = 4.8, size = 3.2, white = false, pupil = '#111111' } = {}) {
   const g = new THREE.Group();
   head.add(g);
   for (const s of [-1, 1]) {
@@ -35,7 +35,7 @@ function pointyEars(head, color, { x = 1, y = 10.5, z = 5.5, w = 4.2, h = 8.5, t
 }
 
 // Round ears (bear, panda). inner: the colour inside them.
-function roundEars(head, color, inner, { y = 8.5, z = 7, r = 3.8 } = {}) {
+function roundEars(head, color, inner, { y = 8.5, z = 7, r = 4.6 } = {}) {
   for (const s of [-1, 1]) {
     part(head, sphereGeo(10), mat(color), -1, y, s * z, r, r, r * 0.7);
     if (inner) part(head, sphereGeo(8), mat(inner), 0.4, y, s * z, r * 0.55, r * 0.55, r * 0.35);
@@ -56,9 +56,11 @@ const ANIMAL_3D = {
     const snout = part(k.head, cylGeo(1, 14), mat(k.dark), 10.8, -1.6, 0, 4.2, 3.2, 3.6);
     snout.rotation.z = Math.PI / 2;
     for (const s of [-1, 1]) part(k.head, sphereGeo(6), mat('#8a3a55'), 12.4, -1.4, s * 1.5, 0.8, 1.1, 0.8);
-    for (const s of [-1, 1]) { // floppy triangle ears, folded forwards
-      const e = part(k.head, coneGeo(3), mat(k.dark), 2.5, 9, s * 6, 3.6, 6, 2);
-      e.rotation.z = -0.7; e.rotation.x = s * 0.35;
+    for (const s of [-1, 1]) { // big floppy ears, folded forwards, pink inside
+      const e = part(k.head, coneGeo(3), mat(k.dark), 2, 9.5, s * 6.5, 4.8, 7.5, 2.4);
+      e.rotation.z = -0.75; e.rotation.x = s * 0.4;
+      const i = part(k.head, coneGeo(3), mat(k.light), 2.6, 9.2, s * 6.4, 3, 5, 1.2);
+      i.rotation.z = -0.75; i.rotation.x = s * 0.4;
     }
     const curl = part(k.tail, torusGeo(Math.PI * 1.6, 0.32), mat(k.fur), -1.5, 2, 0, 2.8);
     curl.rotation.y = Math.PI / 2;
@@ -215,6 +217,7 @@ function buildAnimal(index) {
   const ring = part(root, ringGeo(0.82), mat('#ffffff', { opacity: 0.85 }), 0, 0.8, 0, 21, 21, 1); // the player's colour
   ring.rotation.x = -Math.PI / 2;
   const body = new THREE.Group();          // turned to face the way it walks; lifted in a leap
+  body.rotation.order = 'YXZ';             // (turn first, then the waddle rolls it side to side)
   root.add(body);
   const torso = new THREE.Group();         // spins when the Pig rolls; squashes when the Bear naps
   torso.position.y = 16;
@@ -231,11 +234,13 @@ function buildAnimal(index) {
     torso.add(leg);
     const color = a.id === 'panda' ? a.dark : a.fur;
     part(leg, capsuleGeo(), mat(color), 0, -2.6, 0, frog && lx < 0 ? 4.4 : 3.6, 1.6, 3.6);
+    if (lx > 0) part(leg, sphereGeo(8), mat('#ffb3c6'), 2.4, -4.2, 0, 1.6, 1.1, 2); // pink toe beans on the front paws
     legs.push(leg);
   }
   const head = new THREE.Group();          // a big head (turns towards where the player aims)
   head.position.set(10, frog ? 9 : 13.5, 0);
   head.scale.setScalar(1.3);
+  head.rotation.z = 0.22; // tipped up a little, so its face looks up at the camera
   torso.add(head);
   part(head, sphereGeo(20), mat(a.fur), 0, 0, 0, 11, frog ? 9 : 10.5, 11);
   const tail = new THREE.Group();
@@ -266,7 +271,7 @@ function buildAnimal(index) {
   cartoonize(body, 0.9, new Set([halo])); // toon shading and outlines (kit.js)
 
   const model = { root, body, torso, head, tail, legs, belly, eyes: eyesGroup, gunPivot, gun: null, gunIndex: -1,
-                  shadow, ring, halo, bubble, glowRing, pwShield, pwDamage, pwSpeed, animal: index, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
+                  shadow, ring, halo, bubble, glowRing, pwShield, pwDamage, pwSpeed, animal: index, headY: head.position.y, walk: 0, blinkT: 1 + Math.random() * 3, look: 'normal',
                   ringColor: null };
   setModelGun(model, 0);
   return model;
@@ -330,7 +335,11 @@ function animateAnimal(m, s, dt) {
   m.legs.forEach((leg, i) => { leg.rotation.z = Math.sin(m.walk + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 * move; });
   const napping = !!(s.bits & FX_BITS.hib);
   m.torso.position.y = (napping ? 11 : 16) + Math.abs(Math.sin(m.walk)) * 1.6 * move;
-  m.torso.scale.set(1, napping ? 0.75 : 1, 1);
+  // breathing in and out when standing still; a little side-to-side waddle when walking
+  const breathe = 1 + Math.sin(t * 3 + m.root.id) * 0.035 * (1 - move);
+  m.torso.scale.set(1 / Math.sqrt(breathe), (napping ? 0.75 : 1) * breathe, 1 / Math.sqrt(breathe));
+  m.body.rotation.x = Math.sin(m.walk) * 0.14 * move;
+  m.head.position.y = m.headY + Math.sin(t * 3 + m.root.id) * 0.35;
   m.torso.rotation.z = -s.spin; // the Pig rolling forwards
   m.legs.forEach(leg => { leg.visible = !napping; });
   m.tail.rotation.y = Math.sin(t * (move > 0.1 ? 14 : 5)) * 0.45;
