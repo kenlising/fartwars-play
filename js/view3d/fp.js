@@ -7,7 +7,8 @@
 //          turn. Or press L for mouse-look: the mouse turns you and you shoot where the crosshair is
 //          (Esc lets go).
 //   Keys:  WASD walk and strafe the way you look, ← → turn
-//   Touch: left stick walks the way you look; drag the right thumb to turn (hold it to fire)
+//   Touch: left stick walks the way you look; drag a finger on the right half of the screen to
+//          look round; the fire stick fires (and turns, gently or fast by how far you push)
 //
 // fpUpdate(dt, me, targets, gunSpeed) each frame -> { aim, x, y }: the aim angle and the
 // spot you aim at. A target right by the crosshair gets a gentle nudge (more on phones),
@@ -22,7 +23,8 @@ const fp = {
 };
 const FP_SENSITIVITY = 0.0032; // radians per pixel of mouse movement
 const FP_TURN_SPEED = 2.8;     // radians a second, turning with the keys (or holding the right thumb at the stick's edge)
-const FP_TOUCH_SENSITIVITY = 0.012; // phones: radians of turn for each unit the right thumb drags
+const FP_TOUCH_SENSITIVITY = 0.012; // phones: radians of turn for each unit a look finger drags
+const FP_KEY_TURN = { slow: 1.2, fast: 3.9, rampUp: 0.35 }; // ← →: radians a second, from a tap to holding for rampUp seconds
 
 // Is the first-person view in charge right now? (a game being played in first person)
 const fpOn = () => view3dMode === 'first' && view3d.ready &&
@@ -70,15 +72,20 @@ function fpUpdate(dt, me, targets, gunSpeed) {
   const free = !touchMode && !fp.locked;
   let want = fp.look * FP_SENSITIVITY;
   fp.look = 0;
-  want += ((keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0)) * FP_TURN_SPEED * dt;
-  if (touchMode && touch.aim) {
-    // phones: drag the right thumb sideways to turn, like a mouse (a small drag is a small turn, so
-    // it's easy to stop right on someone); hold it at the stick's edge to keep turning. Holding fires.
-    const s = touch.aim;
-    if (s.lx !== undefined) want += (s.x - s.lx) * FP_TOUCH_SENSITIVITY;
-    s.lx = s.x;
-    const v = stickVector(s);
-    if (Math.abs(v.x) > 0.85) want += Math.sign(v.x) * (Math.abs(v.x) - 0.85) / 0.15 * FP_TURN_SPEED * 0.6 * dt;
+  // ← →: a quick tap turns a little (easy to line up a shot); holding speeds up (quick to spin round)
+  const keyDir = (keys['arrowright'] ? 1 : 0) - (keys['arrowleft'] ? 1 : 0);
+  fp.keyHold = keyDir ? (fp.keyHold || 0) + dt : 0;
+  want += keyDir * (FP_KEY_TURN.slow + (FP_KEY_TURN.fast - FP_KEY_TURN.slow) * Math.min(1, fp.keyHold / FP_KEY_TURN.rampUp)) * dt;
+  if (touchMode) {
+    // phones: a finger dragged on the right half of the screen (off the buttons) turns you like a
+    // mouse (a small drag is a small turn), while the other thumb walks
+    if (touch.look) {
+      if (touch.look.lx !== undefined) want += (touch.look.x - touch.look.lx) * FP_TOUCH_SENSITIVITY;
+      touch.look.lx = touch.look.x;
+    }
+    // ...and the fire stick turns by how far you push it sideways, squared: a small push turns
+    // gently, a full push turns fast. Holding it fires.
+    if (touch.aim) { const v = stickVector(touch.aim); want += Math.sign(v.x) * v.x * v.x * FP_TURN_SPEED * dt; }
   } else if (free) {
     const off = (mouse.x - W / 2) / (W / 2);
     if (Math.abs(off) > 0.85) want += Math.sign(off) * (Math.abs(off) - 0.85) / 0.15 * FP_TURN_SPEED * 0.7 * dt;
@@ -170,7 +177,7 @@ function drawFpOverlay(me, blips, hurt) {
     if (t) { // locked on: brackets round them, with who it is and their health underneath
       const at = view3d.toScreen(t.x, t.y, view3d.aimHeight + 10);
       if (!at.behind) {
-        const s = Math.max(16, (t.r || PLAYER.radius) * MODEL_SCALE * 1.5 * at.s);
+        const s = Math.max(16, (t.r || PLAYER.radius) * MODEL_SCALE * 1.5 * at.s) * (1 + 0.08 * Math.sin(performance.now() / 120)); // (pulsing)
         ctx.strokeStyle = c; ctx.lineWidth = 2.5; ctx.beginPath();
         for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
           ctx.moveTo(at.x + sx * s * 0.6, at.y + sy * s); ctx.lineTo(at.x + sx * s, at.y + sy * s); ctx.lineTo(at.x + sx * s, at.y + sy * s * 0.6);
@@ -181,6 +188,11 @@ function drawFpOverlay(me, blips, hurt) {
         if (typeof t.hp === 'number') drawBar(at.x - 22, at.y + s + (t.n ? 20 : 6), 44, 4, Math.max(0, t.hp) / max, '#ff5252');
       }
     }
+    ctx.globalAlpha = 1;
+  }
+  if (view3d.inGas) { // standing in a fart cloud: the whole view goes green (view.js leaves the puff itself out)
+    ctx.globalAlpha = 0.22 + 0.06 * Math.sin(performance.now() / 300);
+    box(0, 0, W, H, '#8fb03a');
     ctx.globalAlpha = 1;
   }
   if (hurt > 0) { // ouch: the edges flash red

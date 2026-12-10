@@ -74,6 +74,20 @@ addEventListener('blur', () => releaseAll());
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 
+// The mouse wheel switches to your next (or previous) gun (not too fast: one step per notch).
+let wheelAt = 0;
+cv.addEventListener('wheel', e => {
+  if (!['play', 'mp', 'swarm'].includes(state) || !player || !player.owned) return;
+  e.preventDefault();
+  if (performance.now() - wheelAt < 120) return;
+  wheelAt = performance.now();
+  const n = GUNS.length, dir = Math.sign(e.deltaY) || 1;
+  for (let i = 1; i < n; i++) {
+    const g = ((player.gun + dir * i) % n + n) % n;
+    if (player.owned[g]) { switchGun(g); break; }
+  }
+}, { passive: false });
+
 // Lets go of everything (when a screen changes, so nothing keeps firing or walking).
 function releaseAll() {
   resetTouch();

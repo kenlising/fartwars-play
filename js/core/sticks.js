@@ -5,7 +5,7 @@
 //     target); drag it to choose a direction and it snaps onto any target close to it.
 //     Shots are aimed ahead of moving targets so they land. With no target, how far
 //     you drag sets how far away you aim (handy for the Fartzooka).
-const touch = { move: null, aim: null, firing: false, lastAim: 0, target: null };
+const touch = { move: null, aim: null, look: null, firing: false, lastAim: 0, target: null }; // (look: first person's look finger)
 const STICK_DEADZONE = 0.2;  // ignore tiny thumb wobbles
 const AUTO_AIM_RANGE = 650;  // the fire stick aims for targets this close
 const ASSIST_CONE = 0.45;    // dragging: snap to a target within this angle (~26 degrees) of the drag
@@ -35,21 +35,23 @@ function grabStick(id, p) {
   const stick = c => ({ id, ox: c.x, oy: c.y, x: p.x, y: p.y });
   if (dm < stickGrab() && dm <= df) touch.move = stick(m);
   else if (df < stickGrab()) { touch.aim = stick(f); touch.firing = false; touch.target = null; }
+  else if (fpOn() && p.x > W / 2) touch.look = { id, x: p.x, y: p.y }; // first person: a look finger (view3d/fp.js)
   else return;
   try { cv.setPointerCapture(id); } catch (err) {}
 }
 
 function moveStick(id, p) {
-  for (const s of [touch.move, touch.aim]) if (s && s.id === id) { s.x = p.x; s.y = p.y; } // the centre stays put
+  for (const s of [touch.move, touch.aim, touch.look]) if (s && s.id === id) { s.x = p.x; s.y = p.y; } // the centre stays put
 }
 
 function releaseStick(id) {
   if (touch.move && touch.move.id === id) touch.move = null;
   if (touch.aim && touch.aim.id === id) { touch.aim = null; touch.firing = false; touch.target = null; }
+  if (touch.look && touch.look.id === id) touch.look = null;
 }
 
 function resetTouch() {
-  touch.move = null; touch.aim = null; touch.firing = false; touch.target = null;
+  touch.move = null; touch.aim = null; touch.look = null; touch.firing = false; touch.target = null;
 }
 
 // A stick's position as a vector of length 0..1 (0 inside the dead zone).

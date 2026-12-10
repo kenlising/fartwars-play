@@ -38,7 +38,7 @@ function skillRect() {
 // toScreen: where arena spots are on screen, for a camera that isn't the 2D one (3D Brawl).
 function drawPlayerHud(line, camX, camY, toScreen = null) {
   drawBar(22, 22, 200, 14, Math.max(0, player.hp) / PLAYER.maxHp, hpColor(player.hp), 2);
-  if (line) { textStyle(18, '#fff', { bold: true }); ctx.fillText(line, 20, 48); }
+  if (line) { textStyle(18, '#fff', { bold: true }); ctx.fillText(line, 20, 48, W - 190); } // (squeezed to fit beside the sound label)
   drawWeaponSlots();
   drawGasGauge();
   drawSkillButton(player.skillCd);

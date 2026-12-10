@@ -123,7 +123,7 @@ function mpScene() {
   }
   // knocked out: the kill cam watches whoever got you, over their shoulder (mp/draw.js draws the rest)
   const kc = !mp.me.alive && mp.killCam && mp.others.get(mp.killCam.by);
-  const eye = kc ? { x: kc.x, y: kc.y, alive: false, lift: 0 } : { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, lift: leapHeight(mp.me.fx.leap) * 70 + upLift(mp.me) };
+  const eye = kc ? { x: kc.x, y: kc.y, alive: false, lift: 0 } : { x: mp.me.x, y: mp.me.y, alive: mp.me.alive, up: mp.me.up, lift: leapHeight(mp.me.fx.leap) * 70 + upLift(mp.me) };
   return { world: MULTIPLAYER.world, actors, storm: mp.snap.st, first: view3dMode === 'first' && !kc, yaw: fp.yaw,
            objective: objectiveOf(mp.snap), // the zone or the bean (mp/modes.js)
            me: eye,
@@ -138,7 +138,7 @@ function classicScene() {
   const alive = state === 'play';
   return {
     world: CLASSIC_WORLD, enemies, storm: null, first: view3dMode === 'first', yaw: fp.yaw,
-    me: { x: player.x, y: player.y, alive, lift: leapHeight(player.fx.leap) * 70 + upLift(player) },
+    me: { x: player.x, y: player.y, alive, up: player.up, lift: leapHeight(player.fx.leap) * 70 + upLift(player) },
     actors: [{ id: 'me', x: player.x, y: player.y, a: aimAngle(), an: myAnimal, g: player.gun, facing: player.facing,
                fx: fxBits(player.fx), al: alive ? 1 : 0, gas: player.gas, hp: player.hp, color: '#ffffff', name: 'You', pw: powerBits(player.pw),
                me: true, myFx: player.fx, hurt: player.hurt > 0 }],
@@ -177,8 +177,11 @@ function labelSpot(src, x, y, h) {
 function draw3dLabels(src) {
   const t = performance.now() / 1000;
   // names and health over the players' heads
+  // (first person: only label things you can actually see, not through walls)
+  const seen = (x, y) => !src.first || lineClear(src.me.x, src.me.y, x, y, obstacles, src.me.up);
   for (const p of src.actors) {
     const m = view3d.models.get(p.id);
+    if (!p.me && !seen(p.x, p.y)) continue;
     if ((p.me && (src.first || !mp.view3d)) || !p.al || !m || !m.root.visible || (!p.me && (p.fx & FX_BITS.sneak))) continue;
     const at = view3d.toScreen(p.x, p.y, (60 + (m.lift || 0)) * MODEL_SCALE); // (above the tallest ears)
     if (at.behind) continue;
@@ -192,7 +195,7 @@ function draw3dLabels(src) {
   }
   // Classic's enemies: a health bar once they've been hit
   for (const e of src.enemies || []) {
-    if (e.hp >= e.maxHp) continue;
+    if (e.hp >= e.maxHp || !seen(e.x, e.y)) continue;
     const at = view3d.toScreen(e.x, e.y, e.r * MODEL_SCALE * 2.4);
     if (at.behind) continue;
     const w = Math.max(20, e.r * 2 * at.s);

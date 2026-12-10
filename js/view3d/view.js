@@ -240,11 +240,18 @@ const view3d = (() => {
     hideFrom(pools.rockets, r);
   }
 
+  // (first person: things right at your face would fill the screen, so they're left out: food,
+  // drops, sparks and the gas puff you're standing in, which tints the screen green instead)
+  const atFace = (x, y, r) => firstPerson && Math.hypot(x - last.x, y - last.y) < r;
+  let inGas = false;
+
   function syncClouds() {
     const t = performance.now() / 1000;
     let n = 0;
+    inGas = false;
     for (const c of clouds) {
       if (n >= 400) break;
+      if (atFace(c.x, c.y, c.r * 0.85)) { inGas = true; continue; }
       const fade = Math.min(1, c.life / 1.2) * Math.min(1, (c.maxLife - c.life) * 5 + 0.3); // as in world/clouds.js
       const wob = Math.sin(t * 1.3 + c.seed) * 0.08;
       const r = c.r * (0.55 + 0.45 * fade);
@@ -263,6 +270,7 @@ const view3d = (() => {
     let n = 0;
     for (const p of particles) {
       if (n >= 1500) break;
+      if (atFace(p.x, p.y, 30)) continue;
       const s = 4.5 * Math.min(1, p.life * 2.5);
       tmp.position.set(p.x, 10 + (1 - Math.min(1, p.life * 1.6)) * 18, p.y); // sparks drift up as they fade
       tmp.scale.setScalar(s); tmp.rotation.set(p.life * 9, p.life * 7, 0); tmp.updateMatrix();
@@ -349,7 +357,7 @@ const view3d = (() => {
     });
     foods.forEach((f, i) => {
       const g = food(i);
-      g.visible = true;
+      g.visible = !atFace(f.x, f.y, 50);
       g.position.set(f.x, 0, f.y);
       g.userData.sprite.material = emojiMat(f.icon);
       g.userData.sprite.position.y = 22 + Math.sin(t * 3 + f.bob) * 4; // bobbing
@@ -366,7 +374,7 @@ const view3d = (() => {
     });
     pickups.forEach((p, i) => {
       const g = drop(i), heart = p.type === 'hp', power = p.type === 'power', kind = heart ? 'hp' : power ? 'p' + p.power : p.gun;
-      g.visible = !(p.t < 3 && (p.t * 6 | 0) % 2); // flashes when about to vanish (Classic)
+      g.visible = !(p.t < 3 && (p.t * 6 | 0) % 2) && !atFace(p.x, p.y, 50); // flashes when about to vanish (Classic)
       g.position.set(p.x, 0, p.y);
       if (g.userData.kind !== kind) { // a different thing than this slot showed last time
         if (g.userData.model) g.remove(g.userData.model);
@@ -446,5 +454,5 @@ const view3d = (() => {
   // First person: how far left (-) or right (+) of straight ahead screen column sx looks, as an angle.
   const screenAngle = sx => (renderer ? Math.atan((sx / W * 2 - 1) * Math.tan(camera.fov * Math.PI / 360) * camera.aspect) : 0);
 
-  return { init, render, show, toScreen, pick, screenAngle, aimHeight: AIM_HEIGHT, models, get ready() { return !!renderer; }, get scene() { return scene; } };
+  return { init, render, show, toScreen, pick, screenAngle, get inGas() { return inGas; }, aimHeight: AIM_HEIGHT, models, get ready() { return !!renderer; }, get scene() { return scene; } };
 })();

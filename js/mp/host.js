@@ -87,7 +87,7 @@ function createHost(out, opts = {}) {
     const color = freeColor();
     const p = {
       id, name: cleanName(name), color, ownColor: color, animal: cleanAnimal(animal), bot: !!bot, team: -1,
-      aim: 0, fire: false, score: 0, kills: 0, deaths: 0,
+      aim: 0, fire: false, score: 0, kills: 0, deaths: 0, assists: 0, objPts: 0, // (objPts: points from the zone or the bean)
       damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
       skillSeq: 0, skillCd: 0, fx: newFx(), // animal skill (see host-skills.js)
     };
@@ -186,7 +186,7 @@ function createHost(out, opts = {}) {
     const killer = S.players.get(killerId);
     if (killer) { killer.score += M.killPoints; killer.kills++; }
     const assists = [...v.damagers].filter(id => id !== killerId && S.players.has(id));
-    for (const id of assists) S.players.get(id).score += M.assistPoints;
+    for (const id of assists) { const a = S.players.get(id); a.score += M.assistPoints; a.assists++; }
     v.damagers.clear();
     objective.onKill(v); // (drops the bean)
     // for the kill cam: where the killer was, with which gun, and how much health they had left
@@ -396,7 +396,7 @@ function createHost(out, opts = {}) {
       opts.fill(S.rules.teams ? Math.max(0, S.rules.teams * 2 - people) : 0);
     }
     assignTeams();
-    for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; respawn(p); }
+    for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.assists = 0; p.objPts = 0; respawn(p); }
     objective.reset();
     emit({ k: 'start', m: S.match, map: S.map, mode: MODE_ORDER.indexOf(S.rules.mode), teams: S.rules.teams });
   }
@@ -414,6 +414,7 @@ function createHost(out, opts = {}) {
         hp: Math.max(0, Math.round(p.hp)), gas: Math.round(p.gas), g: p.gun,
         o: p.owned.map(Number), al: p.alive ? 1 : 0, rt: r1(p.respawnT), pr: p.protect > 0 ? 1 : 0,
         s: Math.round(p.score * 10) / 10, k: p.kills, d: p.deaths, sq: p.spawnSeq,
+        as: p.assists, op: Math.round(p.objPts * 10) / 10, // assists, and points from the zone or bean (so everyone sees where points came from)
         fx: skills.bits(p) | (p.air ? FX_BITS.leap : 0) | (p.up ? FX_BITS.up : 0), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
         tm: p.team, // team (-1: none)
         pw: (p.pw.speed > 0 ? 1 : 0) | (p.pw.damage > 0 ? 2 : 0) | (p.pw.shield > 0 ? 4 : 0), sh: Math.round(p.pw.shield), // power-ups

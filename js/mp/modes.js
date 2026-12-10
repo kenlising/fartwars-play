@@ -47,7 +47,7 @@ function createObjective(S, emit, WW, WH) {
       const inside = [...S.players.values()].filter(p => p.alive && Math.hypot(p.x - o.x, p.y - o.y) < o.r);
       const sides = new Set(inside.map(side));
       o.holder = sides.size === 1 ? [...sides][0] : sides.size ? '!' : ''; // '!': contested
-      if (sides.size === 1) for (const p of inside) p.score += MODES.hill.perSecond * dt;
+      if (sides.size === 1) for (const p of inside) { p.score += MODES.hill.perSecond * dt; p.objPts = (p.objPts || 0) + MODES.hill.perSecond * dt; }
       return;
     }
     // the bean
@@ -58,7 +58,7 @@ function createObjective(S, emit, WW, WH) {
       o.x = c.x; o.y = c.y;
       const pad = o.pads.find(p => (p.team < 0 || p.team === c.team) && Math.hypot(p.x - c.x, p.y - c.y) < B.padRadius);
       if (pad) { // scored!
-        c.score += B.capture;
+        c.score += B.capture; c.objPts = (c.objPts || 0) + B.capture;
         emit({ k: 'cap', p: c.id, x: r1(pad.x), y: r1(pad.y) });
         Object.assign(o, { x: WW / 2, y: WH / 2, carrier: null, loose: 0 });
         if (!S.rules.teams) o.pads = beanPads(); // (everyone for themselves: the pad moves)

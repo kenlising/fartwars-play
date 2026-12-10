@@ -68,7 +68,7 @@ function drawMpHud() {
 
   drawSoundIndicator();
   drawEdgeLabel(edgeButtonRect(), touchMode ? '✕ Leave' : '✕ Leave (Esc)');
-  drawPlayerHud(!me ? '' : s.ph === 'lobby' ? 'Lobby: practice (no damage)' : `${fmtPts(me.s)} pts   ${me.k} kills   ${me.d} deaths`,
+  drawPlayerHud(!me ? '' : s.ph === 'lobby' ? 'Lobby: practice (no damage)' : scoreLine(me, s),
                 mp.camX, mp.camY, mpScreen);
   if (s.ph === 'lobby') return drawLobby();
 
@@ -121,6 +121,12 @@ function drawMpHud() {
   if (me && !me.al) drawKillCam(me);
 }
 
+// Your status line: your points and where they came from (kills, assists, the zone or bean).
+function scoreLine(p, s) {
+  const obj = s.ru[0] ? `   ${fmtPts(p.op)} from the ${s.ru[0] === 1 ? 'zone' : 'bean'}` : '';
+  return `${fmtPts(p.s)} pts   ${p.k} ${p.k === 1 ? 'kill' : 'kills'}   ${p.as} ${p.as === 1 ? 'assist' : 'assists'}${obj}   ${p.d} deaths`;
+}
+
 // Each team's total points.
 const teamScore = t => mp.snap.pl.filter(p => p.tm === t).reduce((a, p) => a + p.s, 0);
 
@@ -166,9 +172,12 @@ function drawResults() {
     : `🏆 ${isMe(top) ? 'You win' : top.n + ' wins'} with ${ptsWord(top.s)}!`;
   drawTitle(winner, y0 + 60, 22, '#ffe082');
 
-  // table: name on the left, three number columns on the right
-  const colW = Math.min(420, W - 40), x = W / 2 - colW / 2, right = x + colW;
-  const cols = [['Kills', right - 120, p => p.k], ['Deaths', right - 60, p => p.d], ['Points', right, p => fmtPts(p.s)]];
+  // table: name on the left, the numbers on the right: kills, assists (and in King of the Hill or
+  // Capture the Bean, the points from the zone or bean), deaths, and the points they add up to
+  const extra = s.ru[0] ? [[s.ru[0] === 1 ? 'Zone' : 'Bean', p => fmtPts(p.op)]] : [];
+  const list = [['Kills', p => p.k], ['Assists', p => p.as], ...extra, ['Deaths', p => p.d], ['Points', p => fmtPts(p.s)]];
+  const colW = Math.min(520, W - 40), x = W / 2 - colW / 2, right = x + colW;
+  const cols = list.map(([label, val], i) => [label, right - (list.length - 1 - i) * 62, val]);
   let yy = y0 + 110;
   textStyle(14, '#aaa', { bold: true });
   ctx.fillText('Player', x, yy);
@@ -177,12 +186,18 @@ function drawResults() {
   for (const [i, p] of rows.slice(0, MULTIPLAYER.maxPlayers).entries()) {
     yy += 26;
     textStyle(16, shownColor(p));
-    ctx.fillText(`${i + 1}. ${shownName(p)}`, x, yy, colW - 170); // squeeze long names
+    ctx.fillText(`${i + 1}. ${shownName(p)}`, x, yy, colW - list.length * 62 - 10); // squeeze long names
     ctx.textAlign = 'right';
     for (const [, cx, val] of cols) ctx.fillText(String(val(p)), cx, yy);
   }
+  // what each thing is worth
+  textStyle(13, '#aaa', { align: 'center' });
+  const worth = [`Kill +${MULTIPLAYER.killPoints}`, `Assist (you hurt them, someone else finished them) +${MULTIPLAYER.assistPoints}`];
+  if (s.ru[0] === 1) worth.push(`Zone +${MODES.hill.perSecond} a second`);
+  if (s.ru[0] === 2) worth.push(`Bean delivered +${MODES.bean.capture}`);
+  ctx.fillText(worth.join('  ·  '), W / 2, yy + 30, W - 20);
   textStyle(16, '#c8e65a', { align: 'center' });
-  ctx.fillText(`Back to the lobby in ${Math.max(1, Math.ceil(mp.snap.et))}…`, W / 2, yy + 46);
+  ctx.fillText(`Back to the lobby in ${Math.max(1, Math.ceil(mp.snap.et))}…`, W / 2, yy + 56);
 }
 
 // Connecting, reconnecting, or couldn't connect.
