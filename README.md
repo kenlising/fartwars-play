@@ -27,7 +27,11 @@ https://kenlising.github.io/fartwars-play/
   Storm closes in), **King of the Hill** (stand in the zone to score; it moves now and then) and
   **Capture the Bean** (carry the giant bean to the pad; knock out the carrier to make them drop it).
 - **Teams**: 2v2 or 3v3, with friendly fire off. Bots fill any empty places, so you can play
-  teams with just a friend, or on your own.
+  teams with just a friend, or on your own. If someone joins or leaves mid-match, the teams are
+  evened up again: bots make way or fill in, and if that isn't enough, a player (a bot first,
+  otherwise the lowest scorer) moves across and everyone is told.
+- **Lag compensation**: online, the host checks your shots against where everyone was on *your*
+  screen when you fired (up to a quarter of a second back), so a hit you see is a hit you get.
 - **Power-ups** to fight over: 👟 Speed Boots, 💥 Double Damage and 🛡️ Shield Bubble.
 - **Kill cam**: when you're knocked out, the camera shows who got you and from where, with the
   gun they used and the health they had left.

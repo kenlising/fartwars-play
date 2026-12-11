@@ -17,7 +17,7 @@ const GUN = v => chk.int(v, 0, GUNS.length - 1);
 function checkSnapshot(s) {
   return {
     ph: ['lobby', 'play', 'end'].includes(s.ph) ? s.ph : 'lobby',
-    nx: chk.id(s.nx),
+    nx: chk.id(s.nx), ck: chk.num(s.ck, 0, 1e9), // (the host's clock, for lag compensation)
     tl: chk.num(s.tl, 0, 3600), et: chk.num(s.et, 0, 600), lt: chk.num(s.lt, -1, 600, -1),
     pl: chk.list(s.pl, MULTIPLAYER.maxPlayers + 2).filter(p => p && typeof p === 'object' && typeof p.id === 'string').map(p => ({
       id: chk.id(p.id), n: cleanPlayerName(p.n) || 'Farter', c: chk.color(p.c), an: chk.int(p.an, 0, ANIMALS.length - 1),

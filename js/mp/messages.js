@@ -59,6 +59,7 @@ function mpReceive(msg) {
 
 function onSnapshot(s) {
   mp.snap = s;
+  mp.snapAt = performance.now() / 1000; // (when it came: see viewTime in client.js)
   // the host's map (world/maps.js): switch to it if it changed, and show which barrels are blown up
   if (s.mp !== currentMap.index || currentMap.w !== MULTIPLAYER.world.w) useMap(s.mp, MULTIPLAYER.world);
   obstacles.forEach((o, i) => { if (o.hp !== undefined) o.down = s.od.includes(i); });
@@ -216,6 +217,11 @@ function onEvent(e) {
       burst(x, y, '#ffe082', 40, 320); addRing(x, y, 90, '#ffe082');
       showToast(`🫘 ${mine ? 'You' : nameOf(chk.id(e.p))} scored with the bean! +${MODES.bean.capture}`);
       sfx.wave();
+      break;
+    }
+    case 'swap': { // someone joined or left, and the host moved a player across to keep the teams even
+      const T = TEAMS[chk.int(e.tm, 0, TEAMS.length - 1)];
+      showToast(`⚖️ ${mine ? 'You' : nameOf(chk.id(e.p))} moved to ${T.name} to keep the teams even`);
       break;
     }
     case 'beanBack':

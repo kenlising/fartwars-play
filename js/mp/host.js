@@ -31,6 +31,7 @@ function createHost(out, opts = {}) {
   const S = {
     players: new Map(),
     bullets: [], clouds: [], foods: [], guns: [],
+    clock: 0, // the host's own clock (seconds): the speed check, and lag compensation
     match: 0, phase: 'lobby', time: M.matchSeconds, endT: 0, lobbyT: null,
     nextId: 1, foodT: 0, gunT: 0, snapT: 0,
     storm: null, // the Fart Storm while a match is on (storm.js)
@@ -98,12 +99,14 @@ function createHost(out, opts = {}) {
     }
     S.players.set(id, p);
     respawn(p);
+    evenTeams();
     return p;
   }
 
   function removePlayer(id) {
     S.players.delete(id);
     for (const p of S.players.values()) p.damagers.delete(id);
+    evenTeams();
   }
 
   // Name changes: only in the lobby, at most once a second per player.
@@ -165,6 +168,11 @@ function createHost(out, opts = {}) {
       p.x = nx; p.y = ny;
     }
     p.lastIn = S.clock;
+    // lag compensation: vt is the host time of the picture the player is looking at (their copy of
+    // our clock, minus the smoothing). Their shots are checked against where everyone was then,
+    // so what they see is what they hit; capped at M.maxRewind so a slow (or lying) game can't
+    // hit people long gone behind cover.
+    if (typeof d.vt === 'number' && isFinite(d.vt)) p.lag = Math.max(0, Math.min(M.maxRewind, (S.clock || 0) - d.vt));
     // sk counts the player's skill presses; a higher number means a new press.
     // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
     p.air = !!d.air; // flying off a jump pad (world/maps.js): others see them in the air
@@ -225,6 +233,7 @@ function createHost(out, opts = {}) {
     const m = muzzle(p.x, p.y, p.aim);
     const list = makeShots(g, m, p.aim, p.tx, p.ty).map(s => {
       const b = { ...s, id: S.nextId++, owner: p.id, gun: p.gun, bounce: g.bounce || 0, up: !!p.up, // (up: fired from on top of something)
+                  lag: p.lag || 0, // (how far back the shooter's picture is: see input)
                   pierce: g.pierce || 0, hitIds: new Set() }; // (the sniper's shot goes through one animal)
       S.bullets.push(b);
       return [b.id, r1(b.x), r1(b.y), r1(b.vx), r1(b.vy), r1(b.life)];
@@ -296,6 +305,29 @@ function createHost(out, opts = {}) {
     S.bullets = S.bullets.filter(b => b.life > 0);
   }
 
+  // Lag compensation: every tick each player's spot is written down (p.trail, the last
+  // M.maxRewind seconds or so), and posAt(p, t) reads where they were at host time t, between
+  // two of those. A respawn or a tunnel isn't smoothed over (they were really there or here).
+  function recordTrail(p) {
+    const tr = p.trail || (p.trail = []);
+    tr.push({ t: S.clock, x: p.x, y: p.y, sq: p.spawnSeq });
+    while (tr.length > 2 && tr[1].t < S.clock - M.maxRewind - 0.1) tr.shift();
+  }
+
+  function posAt(p, t) {
+    const tr = p.trail;
+    if (!tr || !tr.length || t >= tr[tr.length - 1].t) return p;
+    for (let i = tr.length - 1; i > 0; i--) {
+      const a = tr[i - 1], b = tr[i];
+      if (a.t > t) continue;
+      if (a.sq !== p.spawnSeq) return b.sq === p.spawnSeq ? b : p; // (from before they last respawned)
+      if (Math.hypot(b.x - a.x, b.y - a.y) > 150) return t - a.t < b.t - t ? a : b; // (a jump: no in-between)
+      const k = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1;
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+    }
+    return tr[0].sq === p.spawnSeq ? tr[0] : p; // (further back than we remember: the oldest spot)
+  }
+
   function stepBullet(b, dt) {
     {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
@@ -303,7 +335,8 @@ function createHost(out, opts = {}) {
       for (const v of S.players.values()) {
         if (b.life <= 0) break;
         if (!v.alive || v.id === b.owner || (b.hitIds && b.hitIds.has(v.id))) continue;
-        if (Math.hypot(v.x - b.x, v.y - b.y) < PLAYER.radius + PLAYER.hitPad) {
+        const at = posAt(v, S.clock - (b.lag || 0)); // (where the shooter saw them)
+        if (Math.hypot(at.x - b.x, at.y - b.y) < PLAYER.radius + PLAYER.hitPad) {
           if (isRocket) { explode(b); b.done = true; b.life = 0; break; }
           damage(v, GUNS[b.gun].dmg, b.owner);
           emit({ k: 'hit', b: b.id, v: v.id, x: r1(b.x), y: r1(b.y) });
@@ -408,6 +441,30 @@ function createHost(out, opts = {}) {
     }
   }
 
+  // Someone joined or left mid-match: keep the teams even. Bots fill (or give up) the places
+  // first; if one team is still 2+ bigger, someone moves across (a bot if there is one, otherwise
+  // the person with the fewest points), starting again on their new side, and everyone is told.
+  let evening = false; // (opts.fill adds and removes bots, which comes back here)
+  const teamCount = () => [0, 1].map(t => [...S.players.values()].filter(q => q.team === t).length);
+  function evenTeams() {
+    if (evening || S.phase !== 'play' || !S.rules.teams) return;
+    evening = true;
+    try {
+      if (opts.fill) opts.fill(Math.max(0, S.rules.teams * 2 - [...S.players.values()].filter(p => !p.bot).length));
+      for (let n = 0; n < 8; n++) {
+        const c = teamCount();
+        if (Math.abs(c[0] - c[1]) < 2) break;
+        const big = c[0] > c[1] ? 0 : 1;
+        const side = [...S.players.values()].filter(q => q.team === big);
+        const p = side.find(q => q.bot) || side.reduce((a, q) => (q.score < a.score ? q : a));
+        objective.onKill(p); // (they drop the bean if they had it)
+        p.team = 1 - big; p.color = TEAMS[p.team].color;
+        respawn(p);
+        emit({ k: 'swap', p: p.id, tm: p.team });
+      }
+    } finally { evening = false; }
+  }
+
   // ---------- match flow ----------
 
   function newMatch() {
@@ -419,7 +476,8 @@ function createHost(out, opts = {}) {
     setMap(S.match > 1 ? pickMapIndex(S.map) : S.map); // a new map each match if Random (the first keeps the lobby's); barrels all back
     if (opts.fill) { // bots fill the teams' empty places (or, in 3D Brawl, make up the numbers)
       const people = [...S.players.values()].filter(p => !p.bot).length;
-      opts.fill(S.rules.teams ? Math.max(0, S.rules.teams * 2 - people) : 0);
+      evening = true; // (assignTeams shares everyone out just below)
+      try { opts.fill(S.rules.teams ? Math.max(0, S.rules.teams * 2 - people) : 0); } finally { evening = false; }
     }
     assignTeams();
     for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.assists = 0; p.objPts = 0; respawn(p); }
@@ -429,7 +487,7 @@ function createHost(out, opts = {}) {
 
   function snapshot() {
     return {
-      t: 'snap', m: S.match, ph: S.phase,
+      t: 'snap', m: S.match, ph: S.phase, ck: Math.round(S.clock * 1000) / 1000, // (our clock: players send back which moment they see)
       tl: r1(Math.max(0, S.time)), et: r1(Math.max(0, S.endT)),
       lt: S.lobbyT === null ? -1 : r1(Math.max(0, S.lobbyT)),
       // successor: who takes over if the host leaves (the longest-connected other player)
@@ -455,7 +513,7 @@ function createHost(out, opts = {}) {
   }
 
   function tick(dt) {
-    S.clock = (S.clock || 0) + dt; // (the host's own clock, for the speed check)
+    S.clock += dt;
     if (S.phase === 'play') {
       S.time -= dt;
       if (S.time <= 0) { S.phase = 'end'; S.storm = null; S.endT = M.endScreenSeconds; emit({ k: 'end', m: S.match }); }
@@ -490,7 +548,7 @@ function createHost(out, opts = {}) {
     skills.update(dt);
     // who's standing on top of something (worked out here, so nobody can pretend), and so which
     // climbable cover has someone on it (world/maps.js)
-    for (const p of S.players.values()) p.up = p.alive && !!standingOn(p.x, p.y, S.obstacles);
+    for (const p of S.players.values()) { p.up = p.alive && !!standingOn(p.x, p.y, S.obstacles); recordTrail(p); }
     markClimbers(S.obstacles, [...S.players.values()].filter(p => p.alive));
     updateObstacles(dt);
     objective.update(dt);

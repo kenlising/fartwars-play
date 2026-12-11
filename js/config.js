@@ -203,6 +203,7 @@ const MULTIPLAYER = {
   arenas: 5,              // quick play: how many public arenas to look through
   respawnSeconds: 3,
   maxMoveSpeed: 1150,     // fastest a player can really move (jump pads, dashes): the host won't accept faster
+  maxRewind: 0.25,        // lag compensation: the furthest back (seconds) the host checks a shot against
   spawnProtection: 3,     // seconds you can't be hurt after respawning (time to get your bearings)
   maxFood: 10, foodEvery: 2.5,
   maxGunDrops: 4, gunEvery: 6,

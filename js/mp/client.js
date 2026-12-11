@@ -161,6 +161,14 @@ addEventListener('keydown', e => {
 
 // ---------- every frame ----------
 
+// Lag compensation: the host time of the picture we're looking at. The latest snapshot's clock,
+// plus the time since it came, minus how far the smoothing below keeps others behind it.
+const SMOOTH_RATE = 12; // (others close 12x the gap each second: about 1/12 s behind)
+function viewTime() {
+  if (!mp.snap || !mp.snapAt) return null; // (nothing seen yet: the host uses no rewind)
+  return Math.round((mp.snap.ck + (performance.now() / 1000 - mp.snapAt) - 1 / SMOOTH_RATE) * 1000) / 1000;
+}
+
 function mpUpdate(dt) {
   updateEffects(dt);
   updateClouds(dt);
@@ -251,7 +259,8 @@ function mpUpdate(dt) {
 
   // tell the host (every frame if we are the host, otherwise ~20 times a second)
   const inp = { t: 'in', x: r1(me.x), y: r1(me.y), aim: Math.round(aim * 100) / 100,
-                fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq, sk: mp.skillSeq };
+                fire: !!(firing && me.alive), gun: player.gun, tx: Math.round(tx), ty: Math.round(ty), sq: me.sq, sk: mp.skillSeq,
+                vt: viewTime() }; // (the moment we're seeing: the host checks our shots against it)
   if (fx.leap) { inp.lx = Math.round(fx.leap.x1); inp.ly = Math.round(fx.leap.y1); } // where we'll land
   if (fx.leap && fx.leap.pad) inp.air = 1; // (off a jump pad: everyone sees us fly)
   if (mp.host) mp.host.input(mp.myId, inp);
@@ -270,7 +279,7 @@ function mpUpdate(dt) {
 
   // smooth other players towards their reported positions
   for (const o of mp.others.values()) {
-    const k = Math.min(1, dt * 12), ox = o.x, oy = o.y;
+    const k = Math.min(1, dt * SMOOTH_RATE), ox = o.x, oy = o.y;
     o.x += (o.tx - o.x) * k;
     o.y += (o.ty - o.y) * k;
     updateFacing(o, ox, oy, dt);
