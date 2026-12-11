@@ -62,7 +62,7 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     let best = null, bestD = level.sight;
     const onYou = bots.filter(q => q !== b && q.target === 'host').length;
     for (const o of S.players.values()) {
-      if (o.id === b.id || !o.alive || o.protect > 0 || o.fx.sneak > 0) continue;
+      if (o.id === b.id || !o.alive || o.away || o.protect > 0 || o.fx.sneak > 0) continue; // (not someone away: host.js)
       if (S.rules.teams && o.team === me.team) continue;
       const crowded = o.id === 'host' && b.target !== 'host' && onYou >= level.onYou;
       const carrier = ob && ob.kind === 'bean' && ob.carrier === o.id;
@@ -212,7 +212,7 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     else if (b.fx.leap) { leapStep(b.fx.leap, b, dt); if (b.fx.leap.t <= 0) b.fx.leap = null; }
     else if (!(b.fx.hib > 0)) {
       moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
-      if (!tryPads(b, b.fx) && !carrying) tryTunnels(b, dt); // (jump pads and tunnels: world/maps.js; no tunnels with the bean)
+      if (!carrying && !tryPads(b, b.fx)) tryTunnels(b, dt); // (jump pads and tunnels: world/maps.js; neither with the bean)
       const want = Math.hypot(gx, gy) * speed * dt;
       if (want > 1 && Math.hypot(b.x - bx, b.y - by) < want * 0.3 && !(b.detourT > 0)) { b.detourT = 0.8; b.detour = b.strafe; } // (the way it was circling)
     }

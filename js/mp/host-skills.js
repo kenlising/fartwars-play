@@ -109,6 +109,8 @@ function createHostSkills(h) {
       h.damage(v, sk.dmg, p.id);
       const pdx = r1((d > 0 ? dx / d : 1) * sk.push), pdy = r1((d > 0 ? dy / d : 0) * sk.push);
       moveBy(v, pdx, pdy, WW, WH);
+      // (their game only hears of it a moment later: room for the speed check, host.js, both ways)
+      v.budget = (v.budget || 0) + sk.push * 2;
       emit({ k: 'push', v: v.id, dx: pdx, dy: pdy, x: r1(v.x), y: r1(v.y) });
     }
   }

@@ -28,6 +28,7 @@ function checkSnapshot(s) {
       s: chk.num(p.s, 0, 1e6), k: chk.int(p.k, 0, 1e6), d: chk.int(p.d, 0, 1e6), sq: chk.int(p.sq, 0, 1e9),
       as: chk.int(p.as, 0, 1e6), op: chk.num(p.op, 0, 1e6), // assists, points from the zone or bean
       tm: chk.int(p.tm, -1, TEAMS.length - 1, -1), pw: chk.int(p.pw, 0, 7), sh: chk.num(p.sh, 0, 500), // team, power-ups
+      aw: p.aw ? 1 : 0, // away (gone quiet)
     })),
     fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),
     gn: chk.list(s.gn, 20).filter(Array.isArray).map(g => [WX(g[0]), WY(g[1]), chk.int(g[2], 1, GUNS.length - 1, 1)]),

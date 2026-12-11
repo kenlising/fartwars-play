@@ -39,14 +39,14 @@ function drawMpPlayers() {
     if (!p.al) continue;
     const me = isMe(p);
     if (!(p.fx & FX_BITS.sneak) || me) drawPowerAura(p.pw, p.x, p.y); // power-ups (world/pickups.js)
-    ctx.globalAlpha = p.pr && blink ? 0.45 : 1; // spawn protection: flicker
+    ctx.globalAlpha = p.aw ? 0.5 : p.pr && blink ? 0.45 : 1; // spawn protection: flicker (away: faded, see host.js)
     const look = drawPlayerBody({ x: p.x, y: p.y, aim: p.a || 0, gun: p.g, animal: p.an, facing: p.facing,
                                   flash: me && player.hurt > 0, outline: shownColor(p) }, p.fx, me ? mp.me.fx : null);
     ctx.globalAlpha = 1;
     if (look.hideLabel) continue; // a sneaking Fox: nothing at all to give it away
     // name and health above the player (above the tallest ears)
     textStyle(12, '#fff', { bold: true, align: 'center', base: 'bottom' });
-    shadowText(shownName(p), p.x, p.y - 36, shownColor(p));
+    shadowText(shownName(p) + (p.aw ? ' 💤 away' : ''), p.x, p.y - 36, shownColor(p));
     drawBar(p.x - 18, p.y - 34, 36, 4, Math.max(0, p.hp) / PLAYER.maxHp, hpColor(p.hp));
   }
 }

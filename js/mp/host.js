@@ -74,7 +74,7 @@ function createHost(out, opts = {}) {
     const s = spawnPoint(p);
     Object.assign(p, newLoadout(), {
       x: s.x, y: s.y, tx: s.x, ty: s.y, alive: true, cd: 0.3,
-      protect: M.spawnProtection, respawnT: 0, fx: newFx(),
+      protect: M.spawnProtection, respawnT: 0, fx: newFx(), budget: 50, padT: 0, fastT: 0, air: false, // (budget: the speed check's, see input)
       pw: { speed: 0, damage: 0, shield: 0, shieldT: 0 }, // power-ups (none after a respawn)
     });
     p.damagers.clear();
@@ -155,36 +155,59 @@ function createHost(out, opts = {}) {
     p.tx = num(d.tx, p.x); p.ty = num(d.ty, p.y);
     const g = num(d.gun, p.gun) | 0;
     if (p.owned[g]) p.gun = g;
+    // sk counts the player's skill presses; a higher number means a new press (handled before the
+    // move below, so the first step of a dash counts as dash speed).
+    // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
+    p.leapTo = typeof d.lx === 'number' && typeof d.ly === 'number' && isFinite(d.lx) && isFinite(d.ly) ? { x: d.lx, y: d.ly } : null;
+    const sk = num(d.sk, p.skillSeq);
+    if (Number.isInteger(sk) && sk > p.skillSeq) { p.skillSeq = sk; skills.useSkill(p); }
+    // flying off a jump pad (world/maps.js): believed only if they were on a pad as it began,
+    // and never while carrying the bean (no shortcuts with it)
+    if (d.air && !p.air && !objective.carrying(p) && S.pads.some(pd => Math.hypot(p.x - pd.x, p.y - pd.y) < PADS.radius + 50)) p.padT = PADS.flight + 0.3;
+    p.air = !!d.air && p.padT > 0; // (others see them in the air)
     // ignore positions from before a respawn (they'd drag the player back to where they died)
     if (p.alive && d.sq === p.spawnSeq) {
       let nx = inArenaX(num(d.x, p.x), WW), ny = inArenaY(num(d.y, p.y), WH);
-      // speed check: no further than the fastest real movement since their last message (plus some
-      // slack for the network), unless they went through a secret tunnel. A modified game can't teleport.
-      const since = p.lastIn === undefined ? 1 : Math.max(0, S.clock - p.lastIn);
-      const allowed = M.maxMoveSpeed * since + 40, dx = nx - p.x, dy = ny - p.y, dd = Math.hypot(dx, dy);
+      // speed check: each player has a movement allowance that fills up as fast as they can really
+      // move right now (walking, Speed Boots, carrying the bean, dashing, flying: see moveRate), so
+      // messages arriving in a bunch after a lag spike are fine, but a modified game can't speed up
+      // or teleport. Secret tunnels are the exception.
+      const dx = nx - p.x, dy = ny - p.y, dd = Math.hypot(dx, dy);
       const viaTunnel = !objective.carrying(p) && S.tunnels.some(t => [[t.a, t.b], [t.b, t.a]].some(([a, b]) =>
         Math.hypot(p.x - a.x, p.y - a.y) < TUNNELS.radius + 80 && Math.hypot(nx - b.ex, ny - b.ey) < 60));
-      if (dd > allowed && !viaTunnel) { nx = p.x + dx / dd * allowed; ny = p.y + dy / dd * allowed; }
+      if (dd > p.budget && !viaTunnel) {
+        // too far: cut short. Well over (not just a hiccup), and their game is put back where we
+        // have them (a new spawnSeq: it jumps to our spot and its older messages are ignored).
+        if (dd - p.budget > M.moveCorrect) p.spawnSeq++;
+        nx = p.x + dx / dd * p.budget; ny = p.y + dy / dd * p.budget;
+        p.budget = 0;
+      } else if (!viaTunnel) p.budget -= dd;
       p.x = nx; p.y = ny;
     }
     p.lastIn = S.clock;
+    p.away = false; // (they're here)
     // lag compensation: vt is the host time of the picture the player is looking at (their copy of
     // our clock, minus the smoothing). Their shots are checked against where everyone was then,
     // so what they see is what they hit; capped at M.maxRewind so a slow (or lying) game can't
     // hit people long gone behind cover.
     if (typeof d.vt === 'number' && isFinite(d.vt)) p.lag = Math.max(0, Math.min(M.maxRewind, (S.clock || 0) - d.vt));
-    // sk counts the player's skill presses; a higher number means a new press.
-    // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
-    p.air = !!d.air; // flying off a jump pad (world/maps.js): others see them in the air
-    p.leapTo = typeof d.lx === 'number' && typeof d.ly === 'number' && isFinite(d.lx) && isFinite(d.ly) ? { x: d.lx, y: d.ly } : null;
-    const sk = num(d.sk, p.skillSeq);
-    if (Number.isInteger(sk) && sk > p.skillSeq) { p.skillSeq = sk; skills.useSkill(p); }
+  }
+
+  // How fast player p can really move right now (units a second), for the speed check: walking
+  // (quicker in Speed Boots, slower with the bean, a little slack for the network), or flat out
+  // while dashing, leaping or flying off a pad (and a moment after, as late messages come in).
+  function moveRate(p) {
+    const fx = p.fx || {};
+    if (fx.dash || fx.leap || p.padT > 0) p.fastT = 0.4;
+    if (p.fastT > 0) return M.maxMoveSpeed;
+    if (fx.hib > 0) return 20; // (a napping Bear stays put)
+    return PLAYER.speed * (p.pw.speed > 0 ? POWERUPS[0].mult : 1) * (objective.carrying(p) ? MODES.bean.carrySpeed : 1) * M.moveSlack;
   }
 
   // ---------- combat ----------
 
   function damage(v, amount, attackerId) {
-    if (!v.alive || v.protect > 0 || S.phase !== 'play' || v.id === attackerId) return;
+    if (!v.alive || v.protect > 0 || v.away || S.phase !== 'play' || v.id === attackerId) return;
     const attacker = S.players.get(attackerId);
     if (attacker && !foes(attacker, v)) return; // (teammates can't hurt each other)
     if (attacker && attacker.pw && attacker.pw.damage > 0) amount *= POWERUPS[1].mult; // Double Damage
@@ -292,7 +315,7 @@ function createHost(out, opts = {}) {
     }
   }
 
-  function setMap(i) { S.map = i; S.obstacles = mapObstacles(i, WW, WH); S.tunnels = mapTunnels(i, WW, WH); }
+  function setMap(i) { S.map = i; S.obstacles = mapObstacles(i, WW, WH); S.tunnels = mapTunnels(i, WW, WH); S.pads = mapPads(i, WW, WH); }
   setMap(pickMapIndex()); // (the hosting player's choice, world/maps.js)
 
   // Shots move in small steps (SHOT_STEP units at most), so a fast one can't skip past an animal or
@@ -334,7 +357,7 @@ function createHost(out, opts = {}) {
       const isRocket = !!GUNS[b.gun].rocket;
       for (const v of S.players.values()) {
         if (b.life <= 0) break;
-        if (!v.alive || v.id === b.owner || (b.hitIds && b.hitIds.has(v.id))) continue;
+        if (!v.alive || v.away || v.id === b.owner || (b.hitIds && b.hitIds.has(v.id))) continue; // (shots pass through someone away)
         const at = posAt(v, S.clock - (b.lag || 0)); // (where the shooter saw them)
         if (Math.hypot(at.x - b.x, at.y - b.y) < PLAYER.radius + PLAYER.hitPad) {
           if (isRocket) { explode(b); b.done = true; b.life = 0; break; }
@@ -501,6 +524,7 @@ function createHost(out, opts = {}) {
         as: p.assists, op: Math.round(p.objPts * 10) / 10, // assists, and points from the zone or bean (so everyone sees where points came from)
         fx: skills.bits(p) | (p.air ? FX_BITS.leap : 0) | (p.up ? FX_BITS.up : 0), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
         tm: p.team, // team (-1: none)
+        aw: p.away ? 1 : 0, // away (gone quiet: can't be hurt)
         pw: (p.pw.speed > 0 ? 1 : 0) | (p.pw.damage > 0 ? 2 : 0) | (p.pw.shield > 0 ? 4 : 0), sh: Math.round(p.pw.shield), // power-ups
       })),
       fd: S.foods.map(f => [r1(f.x), r1(f.y), f.type]),
@@ -532,6 +556,16 @@ function createHost(out, opts = {}) {
     for (const p of S.players.values()) {
       p.cd -= dt;
       p.protect -= dt;
+      // the speed check's movement allowance fills up (see input), a short burst's worth at most
+      p.padT -= dt; p.fastT -= dt;
+      const rate = moveRate(p);
+      p.budget = Math.min(rate * 0.5 + 50, p.budget + rate * dt);
+      // gone quiet (switched tabs, connection stalled): away. Nobody can hurt them (no free
+      // points), they don't shoot, hold the zone or keep the bean, until they're back.
+      if (!p.bot && p.lastIn !== undefined && S.clock - p.lastIn > M.awaySeconds && !p.away) {
+        p.away = true; p.fire = false;
+        objective.onKill(p); // (they drop the bean)
+      }
       // out of the fight for a few seconds: health slowly comes back
       p.calm = (p.calm || 0) + dt;
       if (p.alive && p.calm > PLAYER.regenDelay) p.hp = Math.min(PLAYER.maxHp, p.hp + PLAYER.regenRate * dt);

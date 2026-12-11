@@ -32,6 +32,13 @@ https://kenlising.github.io/fartwars-play/
   otherwise the lowest scorer) moves across and everyone is told.
 - **Lag compensation**: online, the host checks your shots against where everyone was on *your*
   screen when you fired (up to a quarter of a second back), so a hit you see is a hit you get.
+- **Fair movement**: the host knows how fast each animal can really go (walking, Speed Boots,
+  carrying the bean, dashing, flying off a jump pad), so a modified game can't speed up. A burst
+  of late messages after a lag spike is fine, and a game that gets badly out of step is put back.
+  No jump pads (or tunnels) while carrying the bean.
+- **Away**: a player who goes quiet for a few seconds (switched tabs, connection stalled) is shown
+  as 💤 away. They can't be hurt, shoot, hold the zone or keep the bean until they're back, so
+  nobody farms free points off them.
 - **Power-ups** to fight over: 👟 Speed Boots, 💥 Double Damage and 🛡️ Shield Bubble.
 - **Kill cam**: when you're knocked out, the camera shows who got you and from where, with the
   gun they used and the health they had left.

@@ -242,7 +242,7 @@ function mpUpdate(dt) {
     me.speedMul = (meSnap && meSnap.pw & 1 ? POWERUPS[0].mult : 1) * (ob && ob.carrier === mp.myId ? MODES.bean.carrySpeed : 1);
     walk(me, dt, WW, WH); // (a hibernating Bear can't move)
     // jump pads and secret tunnels (world/maps.js)
-    if (!tryPads(me, fx) && !(ob && ob.carrier === mp.myId)) tryTunnels(me, dt); // (no tunnels with the bean: no shortcuts)
+    if (!(ob && ob.carrier === mp.myId) && !tryPads(me, fx)) tryTunnels(me, dt); // (no pads or tunnels with the bean: no shortcuts)
     if (fx.leap && fx.leap.pad) skillMoment('leap', me.x, me.y); // BOING!
   }
   if (me.alive) updateFacing(me, px, py, dt);

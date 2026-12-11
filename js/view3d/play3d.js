@@ -186,7 +186,7 @@ function draw3dLabels(src) {
     const at = view3d.toScreen(p.x, p.y, (60 + (m.lift || 0)) * MODEL_SCALE); // (above the tallest ears)
     if (at.behind) continue;
     textStyle(12, '#fff', { bold: true, align: 'center', base: 'bottom' });
-    shadowText(p.name, at.x, at.y - 8, p.color);
+    shadowText(p.name + (p.aw ? ' 💤 away' : ''), at.x, at.y - 8, p.color); // (away: gone quiet, can't be hurt: host.js)
     drawBar(at.x - 18, at.y - 6, 36, 4, Math.max(0, p.hp) / PLAYER.maxHp, hpColor(p.hp));
     if (p.fx & FX_BITS.hib) { // a napping Bear
       textStyle(14, '#cfe0ff', { bold: true, base: 'bottom' });

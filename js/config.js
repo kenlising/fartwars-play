@@ -204,6 +204,9 @@ const MULTIPLAYER = {
   respawnSeconds: 3,
   maxMoveSpeed: 1150,     // fastest a player can really move (jump pads, dashes): the host won't accept faster
   maxRewind: 0.25,        // lag compensation: the furthest back (seconds) the host checks a shot against
+  moveSlack: 1.15,        // the speed check lets walkers go this much over their real speed (network jitter)
+  moveCorrect: 90,        // ...and a player more than this far past it is put back where the host has them
+  awaySeconds: 4,         // no word from a player for this long: away (can't be hurt, until they're back)
   spawnProtection: 3,     // seconds you can't be hurt after respawning (time to get your bearings)
   maxFood: 10, foodEvery: 2.5,
   maxGunDrops: 4, gunEvery: 6,

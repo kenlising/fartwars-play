@@ -44,7 +44,7 @@ function createObjective(S, emit, WW, WH) {
         Object.assign(o, { x: z.x, y: z.y, moveT: MODES.hill.moveEvery });
         emit({ k: 'zone', x: r1(o.x), y: r1(o.y) });
       }
-      const inside = [...S.players.values()].filter(p => p.alive && Math.hypot(p.x - o.x, p.y - o.y) < o.r);
+      const inside = [...S.players.values()].filter(p => p.alive && !p.away && Math.hypot(p.x - o.x, p.y - o.y) < o.r);
       const sides = new Set(inside.map(side));
       o.holder = sides.size === 1 ? [...sides][0] : sides.size ? '!' : ''; // '!': contested
       if (sides.size === 1) for (const p of inside) { p.score += MODES.hill.perSecond * dt; p.objPts = (p.objPts || 0) + MODES.hill.perSecond * dt; }
@@ -70,7 +70,7 @@ function createObjective(S, emit, WW, WH) {
       emit({ k: 'beanBack' });
     }
     for (const p of S.players.values()) {
-      if (!p.alive || p.protect > 0 || Math.hypot(p.x - o.x, p.y - o.y) > PLAYER.radius + 22) continue;
+      if (!p.alive || p.away || p.protect > 0 || Math.hypot(p.x - o.x, p.y - o.y) > PLAYER.radius + 22) continue;
       o.carrier = p.id; o.loose = 0;
       emit({ k: 'grab', p: p.id });
       break;
