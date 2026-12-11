@@ -212,7 +212,7 @@ function createBots(host, count, level = BRAWL.levels.normal) { // level: how go
     else if (b.fx.leap) { leapStep(b.fx.leap, b, dt); if (b.fx.leap.t <= 0) b.fx.leap = null; }
     else if (!(b.fx.hib > 0)) {
       moveBy(b, gx * speed * dt, gy * speed * dt, WW, WH);
-      if (!tryPads(b, b.fx)) tryTunnels(b, dt); // (jump pads and tunnels: world/maps.js)
+      if (!tryPads(b, b.fx) && !carrying) tryTunnels(b, dt); // (jump pads and tunnels: world/maps.js; no tunnels with the bean)
       const want = Math.hypot(gx, gy) * speed * dt;
       if (want > 1 && Math.hypot(b.x - bx, b.y - by) < want * 0.3 && !(b.detourT > 0)) { b.detourT = 0.8; b.detour = b.strafe; } // (the way it was circling)
     }

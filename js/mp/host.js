@@ -91,6 +91,11 @@ function createHost(out, opts = {}) {
       damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
       skillSeq: 0, skillCd: 0, fx: newFx(), // animal skill (see host-skills.js)
     };
+    // joining a team match that's already on: the smaller team (so nobody is teamless)
+    if (S.phase === 'play' && S.rules.teams) {
+      const count = [0, 1].map(t => [...S.players.values()].filter(q => q.team === t).length);
+      p.team = count[0] <= count[1] ? 0 : 1; p.color = TEAMS[p.team].color;
+    }
     S.players.set(id, p);
     respawn(p);
     return p;
@@ -149,9 +154,17 @@ function createHost(out, opts = {}) {
     if (p.owned[g]) p.gun = g;
     // ignore positions from before a respawn (they'd drag the player back to where they died)
     if (p.alive && d.sq === p.spawnSeq) {
-      p.x = inArenaX(num(d.x, p.x), WW);
-      p.y = inArenaY(num(d.y, p.y), WH);
+      let nx = inArenaX(num(d.x, p.x), WW), ny = inArenaY(num(d.y, p.y), WH);
+      // speed check: no further than the fastest real movement since their last message (plus some
+      // slack for the network), unless they went through a secret tunnel. A modified game can't teleport.
+      const since = p.lastIn === undefined ? 1 : Math.max(0, S.clock - p.lastIn);
+      const allowed = M.maxMoveSpeed * since + 40, dx = nx - p.x, dy = ny - p.y, dd = Math.hypot(dx, dy);
+      const viaTunnel = !objective.carrying(p) && S.tunnels.some(t => [[t.a, t.b], [t.b, t.a]].some(([a, b]) =>
+        Math.hypot(p.x - a.x, p.y - a.y) < TUNNELS.radius + 80 && Math.hypot(nx - b.ex, ny - b.ey) < 60));
+      if (dd > allowed && !viaTunnel) { nx = p.x + dx / dd * allowed; ny = p.y + dy / dd * allowed; }
+      p.x = nx; p.y = ny;
     }
+    p.lastIn = S.clock;
     // sk counts the player's skill presses; a higher number means a new press.
     // lx/ly: where a leaping Frog says it will land (host-skills.js checks it's in range)
     p.air = !!d.air; // flying off a jump pad (world/maps.js): others see them in the air
@@ -168,6 +181,8 @@ function createHost(out, opts = {}) {
     if (attacker && !foes(attacker, v)) return; // (teammates can't hurt each other)
     if (attacker && attacker.pw && attacker.pw.damage > 0) amount *= POWERUPS[1].mult; // Double Damage
     amount = skills.adjustDamage(v, amount); // Frog in the air, Bear napping, Cat's Nine Lives
+    // no single hit knocks out a healthy player, whatever the power-up: they're left on 1
+    if (attacker && v.hp >= PLAYER.maxHp && amount >= v.hp) amount = v.hp - 1;
     if (amount > 0 && v.pw && v.pw.shield > 0) { // the Shield Bubble soaks it up first
       const soak = Math.min(v.pw.shield, amount);
       v.pw.shield -= soak; amount -= soak;
@@ -204,6 +219,7 @@ function createHost(out, opts = {}) {
     const g = GUNS[p.gun];
     const cost = skills.shotCost(p, g);
     if (!skills.canFire(p) || p.gas < cost) return;
+    p.protect = 0; // (shooting ends your spawn protection: no free hits while you can't be hurt)
     p.gas -= cost;
     p.cd = g.delay;
     const m = muzzle(p.x, p.y, p.aim);
@@ -267,11 +283,21 @@ function createHost(out, opts = {}) {
     }
   }
 
-  function setMap(i) { S.map = i; S.obstacles = mapObstacles(i, WW, WH); }
+  function setMap(i) { S.map = i; S.obstacles = mapObstacles(i, WW, WH); S.tunnels = mapTunnels(i, WW, WH); }
   setMap(pickMapIndex()); // (the hosting player's choice, world/maps.js)
 
+  // Shots move in small steps (SHOT_STEP units at most), so a fast one can't skip past an animal or
+  // through a thin wall between two ticks (a sniper shot covers ~73 units a tick; an animal is ~46 across).
   function updateBullets(dt) {
     for (const b of S.bullets) {
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / SHOT_STEP));
+      for (let i = 0; i < steps && b.life > 0 && !b.done; i++) stepBullet(b, dt / steps);
+    }
+    S.bullets = S.bullets.filter(b => b.life > 0);
+  }
+
+  function stepBullet(b, dt) {
+    {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       const isRocket = !!GUNS[b.gun].rocket;
       for (const v of S.players.values()) {
@@ -296,7 +322,6 @@ function createHost(out, opts = {}) {
       if (isRocket && !b.done && (b.life <= 0 || outside)) { explode(b); b.done = true; }
       if (outside) b.life = 0;
     }
-    S.bullets = S.bullets.filter(b => b.life > 0);
   }
 
   // Gas: each player takes damage from the strongest enemy cloud they're standing in.
@@ -430,6 +455,7 @@ function createHost(out, opts = {}) {
   }
 
   function tick(dt) {
+    S.clock = (S.clock || 0) + dt; // (the host's own clock, for the speed check)
     if (S.phase === 'play') {
       S.time -= dt;
       if (S.time <= 0) { S.phase = 'end'; S.storm = null; S.endT = M.endScreenSeconds; emit({ k: 'end', m: S.match }); }

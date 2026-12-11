@@ -22,6 +22,9 @@ function makeShots(g, m, ang, tx, ty) {
   return shots;
 }
 
+// Shots move at most this far at a time when checking what they hit (so fast ones can't skip anything).
+const SHOT_STEP = 10;
+
 // Fartzooka damage at distance d from the blast: full in the middle, half at the edge.
 const blastDamage = (rocket, d) => rocket.blastDmg * (1 - 0.5 * Math.min(1, d / rocket.blastRadius));
 
@@ -38,4 +41,12 @@ function strongestCloud(x, y, r, clouds, skip = null) {
     if (Math.hypot(x - c.x, y - c.y) < c.r + r * 0.5 && (!best || c.dps > best.dps)) best = c;
   }
   return best;
+}
+
+// How close point (x, y) comes to the line from (ax, ay) to (bx, by): did a shot that moved along
+// it pass within reach of something there?
+function segDist(x, y, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+  const t = len2 ? clamp(((x - ax) * dx + (y - ay) * dy) / len2, 0, 1) : 0;
+  return Math.hypot(ax + dx * t - x, ay + dy * t - y);
 }

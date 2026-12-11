@@ -4,14 +4,22 @@
 let bullets = [];
 let foeShots = []; // shots fired at you (Classic's boss, classic/boss.js): { x, y, vx, vy, life, dmg }
 
+// Each shot moves in small steps (SHOT_STEP, shared/rules.js), so a fast one can't skip through a
+// thin wall. b.px/b.py: where it was at the start of this frame (Classic checks the whole path
+// for enemies it passed, classic/enemies.js).
 function updateBullets(dt) {
   for (const b of bullets) {
-    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    // obstacles stop shots (world/maps.js); Classic hurts barrels they hit (classic/weapons.js)
-    const wall = b.life > 0 && shotBlocker(b.x, b.y, obstacles, b.up); // (shots from up high fly over low cover)
-    if (wall && b.bounce > 0) bounceShot(b, wall); // (bubbles bounce off cover: world/maps.js)
-    else if (wall) { b.life = 0; b.wall = wall; burst(b.x, b.y, OBSTACLE_KINDS[wall.kind].dark, 3, 90); }
-    if (b.bounce > 0 && currentMap.w && state !== 'swarm' && outsideArena(b.x, b.y, currentMap.w, currentMap.h, 0)) bounceShot(b, null, currentMap.w, currentMap.h); // (...and off the edge)
+    b.px = b.x; b.py = b.y;
+    const steps = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * dt / SHOT_STEP));
+    for (let i = 0; i < steps && b.life > 0; i++) {
+      const sdt = dt / steps;
+      b.x += b.vx * sdt; b.y += b.vy * sdt; b.life -= sdt;
+      // obstacles stop shots (world/maps.js); Classic hurts barrels they hit (classic/weapons.js)
+      const wall = b.life > 0 && shotBlocker(b.x, b.y, obstacles, b.up); // (shots from up high fly over low cover)
+      if (wall && b.bounce > 0) bounceShot(b, wall); // (bubbles bounce off cover: world/maps.js)
+      else if (wall) { b.life = 0; b.wall = wall; burst(b.x, b.y, OBSTACLE_KINDS[wall.kind].dark, 3, 90); }
+      if (b.bounce > 0 && currentMap.w && state !== 'swarm' && outsideArena(b.x, b.y, currentMap.w, currentMap.h, 0)) bounceShot(b, null, currentMap.w, currentMap.h); // (...and off the edge)
+    }
     if (Math.random() < (b.rocket || b.sniper ? 1 : b.bubble ? 0.05 : 0.3)) { // gassy trail
       particles.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30,
                        life: b.rocket ? 0.5 : 0.25, color: b.rocket ? '#b09050' : b.color });

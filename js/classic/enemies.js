@@ -54,7 +54,8 @@ function updateEnemies(dt) {
     if (d < e.r + player.r && e.hitCd <= 0) { damagePlayer(e.dmg); e.hitCd = 0.6; }
 
     for (const b of bullets) {
-      if (b.life <= 0 || b.hit.has(e) || Math.hypot(b.x - e.x, b.y - e.y) >= e.r + PLAYER.hitPad) continue;
+      // (the whole path the shot covered this frame, so a fast one can't skip past: segDist, shared/rules.js)
+      if ((b.life <= 0 && !b.wall) || b.hit.has(e) || segDist(e.x, e.y, b.px ?? b.x, b.py ?? b.y, b.x, b.y) >= e.r + PLAYER.hitPad) continue;
       if (b.pierce > 0 && !b.rocket) b.pierce--; else b.life = 0; // (a sniper shot carries on through one enemy)
       if (b.rocket) continue; // rockets explode instead (classic/weapons.js)
       b.hit.add(e);
