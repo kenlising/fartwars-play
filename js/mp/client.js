@@ -69,12 +69,33 @@ const hostClock = (() => {
 
 // ---------- joining and leaving ----------
 
+// Carrying on after the host leaves (host.js resume and restore): this game makes up a secret and
+// shares only its fingerprint (in the snapshots, so whoever takes over has everyone's). Coming back
+// to the new host, it shows the secret, proving it's really us, and gets its points back. A shown
+// secret is never used again.
+const rejoin = { secret: '', key: '' };
+async function fingerprint(secret) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
+  return [...new Uint8Array(h)].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function newRejoinSecret(then) {
+  try {
+    const a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    rejoin.secret = [...a].map(b => b.toString(16).padStart(2, '0')).join(''); rejoin.key = '';
+    const mine = rejoin.secret;
+    fingerprint(mine).then(k => { if (rejoin.secret === mine) { rejoin.key = k; if (then) then(k); } }).catch(() => {});
+  } catch (e) {} // (no secure crypto here, e.g. a page not on https: no carrying on, that's all)
+}
+newRejoinSecret();
+
 function mpStart(mode) {
   hostClock.stop();
   state = 'mp';
   mp.mode = mode;
   releaseAll();
   clearWorld();
+  if (mode.type !== 'recover') mp.carry = null; // (the last match, to carry on: see hostLost)
   mp.others.clear(); mp.feed = []; mp.snap = null; mp.host = null; mp.myId = null; mp.toast = null; mp.kicked = false; mp.killCam = null;
   mp.me = { x: MULTIPLAYER.world.w / 2, y: MULTIPLAYER.world.h / 2, alive: false, sq: -1, hp: PLAYER.maxHp, aim: 0, fx: newFx() };
   // what the HUD shows (shared/hud.js); the host sends the real numbers
@@ -90,7 +111,12 @@ function mpStart(mode) {
       .catch(() => {}); // (no 3D graphics: it stays the normal 2D view)
   }
 
-  net.join(mode, { t: 'hello', name: playerName, an: myAnimal }, {
+  const hello = { t: 'hello', name: playerName, an: myAnimal, rk: rejoin.key };
+  if (mode.type === 'recover' && mp.carry && rejoin.secret) { // show our secret, then make a new one
+    Object.assign(hello, { old: mp.oldId, rs: rejoin.secret });
+    newRejoinSecret(k => { hello.rk = k; });
+  }
+  net.join(mode, hello, {
     status: text => { mp.statusText = text; },
     hosting: where => {
       // a private room plays the host's chosen mode and teams (quick play: always Battle Royale),
@@ -99,8 +125,11 @@ function mpStart(mode) {
       mp.host = createHost((to, msg) => { if (bots && msg.t === 'ev') bots.hear(msg.e); hostOut(to, msg); },
         { quick: where.quick, rules: where.quick ? null : rulesChoice(), fill: n => bots && bots.setCount(n) });
       mp.myId = 'host';
-      mp.host.addPlayer('host', playerName, myAnimal);
+      mp.host.addPlayer('host', playerName, myAnimal, false, rejoin.key);
       bots = mp.bots = createBots(mp.host, 0, BRAWL.levels[botLevel]);
+      // taking over from a host who left mid-match: carry on with it (host.js resume)
+      if (mode.type === 'recover' && mp.carry) mp.host.resume(mp.carry, mp.oldId);
+      mp.carry = null;
       const tick = mp.host.tick;
       mp.host.tick = dt => { bots.think(dt); tick(dt); };
       mp.status = 'playing';
@@ -117,6 +146,7 @@ function mpStart(mode) {
       if (mp.kicked) { mp.status = 'failed'; mp.statusText = 'The host disconnected you for sending too much data.'; return; }
       const w = net.where;
       if (w && !w.quick) {
+        mp.carry = mp.snap; mp.oldId = mp.myId; // (the match so far, and who we were in it)
         // private room: the host's chosen successor reopens it, everyone else follows
         const iHost = !!(mp.snap && mp.snap.nx && mp.snap.nx === mp.myId);
         mp.recover = { type: 'recover', code: w.code, gen: (w.gen || 0) + 1, iHost };

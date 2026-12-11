@@ -29,6 +29,7 @@ function checkSnapshot(s) {
       as: chk.int(p.as, 0, 1e6), op: chk.num(p.op, 0, 1e6), // assists, points from the zone or bean
       tm: chk.int(p.tm, -1, TEAMS.length - 1, -1), pw: chk.int(p.pw, 0, 7), sh: chk.num(p.sh, 0, 500), // team, power-ups
       aw: p.aw ? 1 : 0, // away (gone quiet)
+      rk: typeof p.rk === 'string' && /^[0-9a-f]{16}$/.test(p.rk) ? p.rk : '', // rejoin fingerprint (host.js restore)
     })),
     fd: chk.list(s.fd, 60).filter(Array.isArray).map(f => [WX(f[0]), WY(f[1]), chk.int(f[2], 0, FOODS.length - 1)]),
     gn: chk.list(s.gn, 20).filter(Array.isArray).map(g => [WX(g[0]), WY(g[1]), chk.int(g[2], 1, GUNS.length - 1, 1)]),

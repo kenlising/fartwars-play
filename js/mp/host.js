@@ -83,18 +83,20 @@ function createHost(out, opts = {}) {
 
   // bot: a computer player (brawl/bots.js). Bots' ids start with '~', which the matchmaking
   // service never gives a real player, so nobody can pose as one.
-  function addPlayer(id, name, animal, bot = false) {
+  // rk: the fingerprint of the player's rejoin secret (see restore), shared in snapshots
+  function addPlayer(id, name, animal, bot = false, rk = '') {
     if (S.players.has(id)) return S.players.get(id);
     const color = freeColor();
     const p = {
       id, name: cleanName(name), color, ownColor: color, animal: cleanAnimal(animal), bot: !!bot, team: -1,
+      rk: typeof rk === 'string' && /^[0-9a-f]{16}$/.test(rk) ? rk : '',
       aim: 0, fire: false, score: 0, kills: 0, deaths: 0, assists: 0, objPts: 0, // (objPts: points from the zone or the bean)
       damagers: new Set(), spawnSeq: 0, renamedAt: -Infinity, lookAt: -Infinity,
       skillSeq: 0, skillCd: 0, fx: newFx(), // animal skill (see host-skills.js)
     };
     // joining a team match that's already on: the smaller team (so nobody is teamless)
     if (S.phase === 'play' && S.rules.teams) {
-      const count = [0, 1].map(t => [...S.players.values()].filter(q => q.team === t).length);
+      const count = teamCount();
       p.team = count[0] <= count[1] ? 0 : 1; p.color = TEAMS[p.team].color;
     }
     S.players.set(id, p);
@@ -185,7 +187,7 @@ function createHost(out, opts = {}) {
       p.x = nx; p.y = ny;
     }
     p.lastIn = S.clock;
-    p.away = false; // (they're here)
+    if (p.away) { p.away = false; evenTeams(); } // (they're back: their stand-in bot makes way)
     // lag compensation: vt is the host time of the picture the player is looking at (their copy of
     // our clock, minus the smoothing). Their shots are checked against where everyone was then,
     // so what they see is what they hit; capped at M.maxRewind so a slow (or lying) game can't
@@ -468,17 +470,18 @@ function createHost(out, opts = {}) {
   // first; if one team is still 2+ bigger, someone moves across (a bot if there is one, otherwise
   // the person with the fewest points), starting again on their new side, and everyone is told.
   let evening = false; // (opts.fill adds and removes bots, which comes back here)
-  const teamCount = () => [0, 1].map(t => [...S.players.values()].filter(q => q.team === t).length);
+  // (players who are away don't count: a bot stands in for them until they're back)
+  const teamCount = () => [0, 1].map(t => [...S.players.values()].filter(q => q.team === t && !q.away).length);
   function evenTeams() {
     if (evening || S.phase !== 'play' || !S.rules.teams) return;
     evening = true;
     try {
-      if (opts.fill) opts.fill(Math.max(0, S.rules.teams * 2 - [...S.players.values()].filter(p => !p.bot).length));
+      if (opts.fill) opts.fill(Math.max(0, S.rules.teams * 2 - [...S.players.values()].filter(p => !p.bot && !p.away).length));
       for (let n = 0; n < 8; n++) {
         const c = teamCount();
         if (Math.abs(c[0] - c[1]) < 2) break;
         const big = c[0] > c[1] ? 0 : 1;
-        const side = [...S.players.values()].filter(q => q.team === big);
+        const side = [...S.players.values()].filter(q => q.team === big && !q.away);
         const p = side.find(q => q.bot) || side.reduce((a, q) => (q.score < a.score ? q : a));
         objective.onKill(p); // (they drop the bean if they had it)
         p.team = 1 - big; p.color = TEAMS[p.team].color;
@@ -490,23 +493,64 @@ function createHost(out, opts = {}) {
 
   // ---------- match flow ----------
 
-  function newMatch() {
+  // (map, bots: when carrying on after the host left, the old match's map and number of bots)
+  function newMatch(map, bots) {
     S.match++;
     S.phase = 'play';
     S.time = M.matchSeconds;
     S.bullets = []; S.clouds = []; S.foods = []; S.guns = []; S.powers = []; S.powerT = POWERUP_DROPS.every;
     S.storm = MODES[S.rules.mode].storm ? newStorm(WW, WH) : null; // (the Fart Storm is Battle Royale's)
-    setMap(S.match > 1 ? pickMapIndex(S.map) : S.map); // a new map each match if Random (the first keeps the lobby's); barrels all back
+    setMap(map !== undefined ? map : S.match > 1 ? pickMapIndex(S.map) : S.map); // a new map each match if Random (the first keeps the lobby's); barrels all back
     if (opts.fill) { // bots fill the teams' empty places (or, in 3D Brawl, make up the numbers)
       const people = [...S.players.values()].filter(p => !p.bot).length;
       evening = true; // (assignTeams shares everyone out just below)
-      try { opts.fill(S.rules.teams ? Math.max(0, S.rules.teams * 2 - people) : 0); } finally { evening = false; }
+      try { opts.fill(bots !== undefined ? bots : S.rules.teams ? Math.max(0, S.rules.teams * 2 - people) : 0); } finally { evening = false; }
     }
     assignTeams();
     for (const p of S.players.values()) { p.score = 0; p.kills = 0; p.deaths = 0; p.assists = 0; p.objPts = 0; respawn(p); }
     objective.reset();
     emit({ k: 'start', m: S.match, map: S.map, mode: MODE_ORDER.indexOf(S.rules.mode), teams: S.rules.teams });
   }
+
+  // ---------- carrying on after the host leaves ----------
+  // The player who takes over a private room starts a new host, which carries on the match from
+  // the last snapshot they had (c, already checked): the time left, the rules, the map, the storm,
+  // and everyone's points. myOld: our id in it. Bots take their old places; people get theirs back
+  // as they come back in (restore).
+  let carried = null; // the old snapshot's players, by their old ids
+  const claimed = new Set();
+  function resume(c, myOld) {
+    if (!c || c.ph !== 'play' || c.tl < 5 || S.phase !== 'lobby') return false;
+    S.rules.mode = MODE_ORDER[c.ru[0]] || 'royale'; S.rules.teams = c.ru[1];
+    const oldBots = c.pl.filter(e => e.id.startsWith('~'));
+    newMatch(c.mp, oldBots.length); // (as many bots as there were)
+    S.time = Math.min(c.tl, M.matchSeconds); // (no longer than a match: the old snapshot could be from a modified game)
+    if (S.storm && c.st) {
+      const [x, y, r] = c.st;
+      S.storm = { x, y, r0: Math.hypot(Math.max(x, WW - x), Math.max(y, WH - y)), r };
+    }
+    carried = new Map(c.pl.map(e => [e.id, e]));
+    restore('host', myOld, true);
+    // the bots carry on with the old bots' points and teams
+    [...S.players.values()].filter(p => p.bot).forEach((b, i) => oldBots[i] && restore(b.id, oldBots[i].id, true));
+    evenTeams();
+    emit({ k: 'resume' });
+    return true;
+  }
+
+  // Player `id` was `oldId` before the host left: their points, and their team, back. Only once per
+  // old player; a person must have proved it's them (messages.js checks their secret against oldKey).
+  function restore(id, oldId, trusted = false) {
+    const p = S.players.get(id), e = carried && carried.get(oldId);
+    if (!p || !e || claimed.has(oldId) || S.phase !== 'play') return false;
+    claimed.add(oldId);
+    Object.assign(p, { score: e.s, kills: e.k, deaths: e.d, assists: e.as, objPts: e.op });
+    if (S.rules.teams && e.tm >= 0) { p.team = e.tm; p.color = TEAMS[e.tm].color; respawn(p); }
+    if (!trusted) evenTeams();
+    return true;
+  }
+  // the fingerprint a returning player's secret must match ('' if there's nothing to claim)
+  const oldKey = oldId => (carried && carried.has(oldId) && !claimed.has(oldId) && !oldId.startsWith('~') ? carried.get(oldId).rk : '');
 
   function snapshot() {
     return {
@@ -524,6 +568,7 @@ function createHost(out, opts = {}) {
         as: p.assists, op: Math.round(p.objPts * 10) / 10, // assists, and points from the zone or bean (so everyone sees where points came from)
         fx: skills.bits(p) | (p.air ? FX_BITS.leap : 0) | (p.up ? FX_BITS.up : 0), sc: r1(Math.max(0, p.skillCd)), // skills going (see FX_BITS), skill cooldown
         tm: p.team, // team (-1: none)
+        rk: p.rk, // their rejoin fingerprint (see restore)
         aw: p.away ? 1 : 0, // away (gone quiet: can't be hurt)
         pw: (p.pw.speed > 0 ? 1 : 0) | (p.pw.damage > 0 ? 2 : 0) | (p.pw.shield > 0 ? 4 : 0), sh: Math.round(p.pw.shield), // power-ups
       })),
@@ -565,6 +610,7 @@ function createHost(out, opts = {}) {
       if (!p.bot && p.lastIn !== undefined && S.clock - p.lastIn > M.awaySeconds && !p.away) {
         p.away = true; p.fire = false;
         objective.onKill(p); // (they drop the bean)
+        evenTeams(); // (a bot stands in for them)
       }
       // out of the fight for a few seconds: health slowly comes back
       p.calm = (p.calm || 0) + dt;
@@ -597,7 +643,7 @@ function createHost(out, opts = {}) {
   }
 
   return {
-    addPlayer, removePlayer, input, tick, rename, setAnimal, startMatch, setRules,
+    addPlayer, removePlayer, input, tick, rename, setAnimal, startMatch, setRules, resume, restore, oldKey,
     carrying: id => objective.carrying(S.players.get(id) || {}),
     objective: () => objective.state, // (for bots: the zone or the bean, mp/modes.js)
     count: () => S.players.size,

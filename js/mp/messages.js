@@ -23,8 +23,13 @@ function onClientData(conn, d) {
   if (d.t === 'hello') {
     if (mp.host.has(id)) return;
     if (mp.host.count() >= MULTIPLAYER.maxPlayers) { net.sendTo(id, { t: 'full' }); net.kick(id); return; }
-    mp.host.addPlayer(id, typeof d.name === 'string' ? d.name.slice(0, 64) : '', d.an);
+    mp.host.addPlayer(id, typeof d.name === 'string' ? d.name.slice(0, 64) : '', d.an, false, d.rk); // (host.js checks the fingerprint)
     net.sendTo(id, { t: 'welcome', id });
+    // back after the old host left: their secret must match the fingerprint they had (client.js rejoin)
+    const old = typeof d.old === 'string' ? d.old.slice(0, 64) : '', want = old && mp.host.oldKey(old), h = mp.host;
+    if (want && typeof d.rs === 'string' && /^[0-9a-f]{32}$/.test(d.rs)) {
+      fingerprint(d.rs).then(k => { if (k === want && mp.host === h && h.has(id)) h.restore(id, old); }).catch(() => {});
+    }
   } else if (d.t === 'in') {
     mp.host.input(id, d); // host.js checks every field
   } else if (d.t === 'name') {
@@ -224,6 +229,9 @@ function onEvent(e) {
       showToast(`⚖️ ${mine ? 'You' : nameOf(chk.id(e.p))} moved to ${T.name} to keep the teams even`);
       break;
     }
+    case 'resume': // a new host took over: the match carries on (host.js resume)
+      showToast('🔁 New host: the match carries on');
+      break;
     case 'beanBack':
       showToast('🫘 The bean went back to the middle');
       break;

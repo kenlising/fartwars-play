@@ -38,7 +38,12 @@ https://kenlising.github.io/fartwars-play/
   No jump pads (or tunnels) while carrying the bean.
 - **Away**: a player who goes quiet for a few seconds (switched tabs, connection stalled) is shown
   as 💤 away. They can't be hurt, shoot, hold the zone or keep the bean until they're back, so
-  nobody farms free points off them.
+  nobody farms free points off them. In a team match a bot stands in for them, and makes way when
+  they're back.
+- **The host leaving doesn't end the match**: in a private room, the player who takes over carries
+  on from where it was (the time left, the map, the storm and everyone's points). As people come
+  back in they get their points and team back. Each player's game proves who it was with a secret
+  only it knows (only a fingerprint of it is ever shared), so nobody can take someone else's points.
 - **Power-ups** to fight over: 👟 Speed Boots, 💥 Double Damage and 🛡️ Shield Bubble.
 - **Kill cam**: when you're knocked out, the camera shows who got you and from where, with the
   gun they used and the health they had left.
