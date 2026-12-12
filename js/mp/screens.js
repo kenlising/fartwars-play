@@ -74,26 +74,29 @@ function changeAnimalInLobby() {
   });
 }
 
+// The players listed, with the buttons under them. If that would run off the bottom (a phone on
+// its side, a full room) and there's room across, the buttons go beside the list instead.
 function lobbyLayout() {
   const s = mp.snap;
-  const w = Math.min(380, W - 32), x = W / 2 - w / 2;
-  const y = touchMode ? 135 : 90;
-  const listH = s.pl.length * 22;
-  const btnY = y + 90 + listH + 8;
   const room = net.where && !net.where.quick;
-  const half = (w - 30) / 2;
   const showStart = room && mp.host;
+  const y = touchMode ? 135 : 90, listY = y + 90, listH = s.pl.length * 22;
+  const buttonsH = showStart ? 204 : room ? 108 : 58; // (from the first button row to the panel's bottom)
+  const wide = listY + listH + 8 + buttonsH > H - 10 && W >= 460;
+  const w = wide ? Math.min(760, W - 32) : Math.min(380, W - 32), x = W / 2 - w / 2;
+  const bw = wide ? (w - 30) / 2 : w - 20, bx = wide ? x + 20 + bw : x + 10, half = (bw - 10) / 2;
+  const btnY = wide ? listY : listY + listH + 8;
   const rulesY = btnY + 50, inviteY = rulesY + (showStart ? 50 : 0), startY = inviteY + (room ? 50 : 0);
   return {
-    panel: { x, y, w, h: (showStart ? startY + 54 : startY + 8) - y },
+    panel: { x, y, w, h: Math.max(btnY + buttonsH, listY + listH + 8) - y },
     // the host picks the game mode and teams (mp/modes.js)
-    mode: showStart ? { x: x + 10, y: rulesY, w: half, h: 40 } : null,
-    teams: showStart ? { x: x + 20 + half, y: rulesY, w: half, h: 40 } : null,
-    listY: y + 90,
-    look: { x: x + 10, y: btnY, w: half, h: 40 },
-    name: { x: x + 20 + half, y: btnY, w: half, h: 40 },
-    invite: room ? { x: x + 10, y: inviteY, w: w - 20, h: 40 } : null,
-    start: showStart ? { x: x + 10, y: startY, w: w - 20, h: 44 } : null,
+    mode: showStart ? { x: bx, y: rulesY, w: half, h: 40 } : null,
+    teams: showStart ? { x: bx + half + 10, y: rulesY, w: half, h: 40 } : null,
+    listY, listW: wide ? bw : w - 20,
+    look: { x: bx, y: btnY, w: half, h: 40 },
+    name: { x: bx + half + 10, y: btnY, w: half, h: 40 },
+    invite: room ? { x: bx, y: inviteY, w: bw, h: 40 } : null,
+    start: showStart ? { x: bx, y: startY, w: bw, h: 44 } : null,
   };
 }
 
@@ -123,10 +126,10 @@ function drawLobby() {
     ctx.restore();
     const tags = (isMe(p) ? ' (you)' : '') + (p.id === 'host' ? '  👑 host' : '');
     textStyle(15, isMe(p) ? '#fff' : '#ddd');
-    ctx.fillText(p.n + tags, P.x + 36, yy, P.w - 50);
+    ctx.fillText(p.n + tags, P.x + 36, yy, L.listW - 30);
   });
   textStyle(13, '#999', { align: 'right' });
-  ctx.fillText(`${s.pl.length}/${MULTIPLAYER.maxPlayers}`, P.x + P.w - 12, L.listY - 20);
+  ctx.fillText(`${s.pl.length}/${MULTIPLAYER.maxPlayers}`, P.x + 8 + L.listW, L.listY - 20);
 
   drawButton(L.look, `🐾 ${ANIMALS[myAnimal].name}: change`, '#d4dc5a');
   drawButton(L.name, '✏️ Change name', '#d4dc5a');

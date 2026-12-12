@@ -3,7 +3,7 @@
 
 function menuLayout() {
   const w = Math.min(340, W - 40), h = 58, x = W / 2 - w / 2, gap = 16;
-  const top = Math.max(140, H / 2 - 100);
+  const top = H < 600 ? 116 : Math.max(140, H / 2 - 100); // (short screens, like a phone on its side: higher up)
   const half = (w - 10) / 2;
   return {
     classic: { x, y: top, w: half, h },
@@ -14,6 +14,7 @@ function menuLayout() {
     map: { x, y: top + 2 * (h + gap) + 50, w: half, h: 36 },                // which map to play (world/maps.js)
     aim: { x: x + half + 10, y: top + 2 * (h + gap) + 50, w: half, h: 36 }, // aim help (core/sticks.js)
     textY: top + 2 * (h + gap) + 100,
+    textEnd: H - 30, // (above the author credit)
   };
 }
 
@@ -46,13 +47,15 @@ function drawMenu() {
   textStyle(12, '#777', { align: 'center', base: 'bottom' });
   ctx.fillText(AUTHOR, W / 2, H - 8); // the author credit (see LICENSE)
 
-  drawLines([
+  const lines = [
     ...(touchMode ? ['Left thumb: move · Right thumb: aim & fart', 'Tap a gun to switch · Tap 🔊 to mute']
                   : ['WASD move · Mouse aim · Click/Space fart', '1-4 switch guns · M mute']),
     ...(best.score > 0 ? [`🏆 Your best: wave ${best.wave} · score ${best.score}`] : []),
     'Every gun runs on gas. Eat food to fill your tank:',
     '🥫 beans (most gas) · 🥦 broccoli · 🍦 ice cream · 🥣 oats · 🥤 soda',
-  ], L.textY, 15, '#aaa', 1.6);
+  ];
+  // only the lines that fit (on a very short screen the last ones are left off)
+  drawLines(lines.slice(0, Math.max(0, Math.floor((L.textEnd - L.textY) / (15 * 1.6)))), L.textY, 15, '#aaa', 1.6);
 }
 
 // A setting button you tap to go to the next choice (the map; in the 3D menu also the mode and teams).
