@@ -17,11 +17,17 @@ let loading3d = null; // the 3D menu's message while the 3D library loads (or wh
 
 function open3dMenu() { state = 'menu3d'; loading3d = null; }
 
+// One column on tall screens. On short, wide ones (a phone on its side) it splits in two:
+// the settings on the left, the play buttons on the right, so nothing falls off the bottom.
 function menu3dLayout() {
-  const w = Math.min(360, W - 40), x = W / 2 - w / 2, half = (w - 10) / 2, third = (w - 20) / 3;
-  const top = Math.max(96, H / 2 - 236);
-  const levelY = top + 46 + 34, mapY = levelY + 48, rulesY = mapY + 44, playY = rulesY + 36 + 14, h = 52, gap = 10;
+  const h = 52, gap = 10, settingsH = 46 + 34 + 48 + 44 + 36, playH = 3 * (h + gap) + 40;
+  const wide = H < 96 + settingsH + 14 + playH + 20 && W >= 2 * 280 + 50;
+  const w = wide ? Math.min(360, (W - 70) / 2) : Math.min(360, W - 40), half = (w - 10) / 2, third = (w - 20) / 3;
+  const x = wide ? W / 2 - w - 15 : W / 2 - w / 2, px = wide ? W / 2 + 15 : x;
+  const top = wide ? Math.max(60, (H - playH + 50) / 2) : Math.max(Math.min(96, H - settingsH - 14 - playH - 10), 66, H / 2 - 236);
+  const levelY = top + 46 + 34, mapY = levelY + 48, rulesY = mapY + 44, playY = wide ? top : rulesY + 36 + 14;
   return {
+    wide, titleY: top - (wide ? 56 : 66), labelX: x + w / 2, // (centre of the settings, for their label)
     third: { x, y: top, w: half, h: 46 },
     first: { x: x + half + 10, y: top, w: half, h: 46 },
     levelY,
@@ -30,11 +36,11 @@ function menu3dLayout() {
     aim: { x: x + half + 10, y: mapY, w: half, h: 36 }, // aim help (core/sticks.js)
     mode: { x, y: rulesY, w: half, h: 36 },             // (mp/modes.js: for Brawl vs bots)
     teams: { x: x + half + 10, y: rulesY, w: half, h: 36 },
-    brawl: { x, y: playY, w, h },
-    classic: { x, y: playY + h + gap, w, h },
-    online: { x, y: playY + 2 * (h + gap), w, h },
-    back: { x, y: playY + 3 * (h + gap), w, h: 40 },
-    textY: playY + 3 * (h + gap) + 54,
+    brawl: { x: px, y: playY, w, h },
+    classic: { x: px, y: playY + h + gap, w, h },
+    online: { x: px, y: playY + 2 * (h + gap), w, h },
+    back: { x: px, y: playY + 3 * (h + gap), w, h: 40 },
+    textY: Math.max(playY + 3 * (h + gap) + 54, rulesY + 50),
   };
 }
 
@@ -52,11 +58,11 @@ function drawMenu3d() {
   clearScreen();
   drawSoundIndicator();
   const L = menu3dLayout();
-  drawTitle('3D', L.third.y - 66, 40);
+  drawTitle('3D', L.titleY, 40);
   drawChoice(L.third, '🎥 Over the shoulder', view3dChoice === 'third');
   drawChoice(L.first, '👀 First person', view3dChoice === 'first');
   textStyle(13, '#aaa', { align: 'center' });
-  ctx.fillText('Bot difficulty', W / 2, L.levelY - 20);
+  ctx.fillText('Bot difficulty', L.labelX, L.levelY - 20);
   for (const { key, r } of L.levels) drawChoice(r, BRAWL.levels[key].name, botLevel === key);
   drawMapButton(L.map);
   drawMapButton(L.aim, aimHelpLabel());
@@ -67,7 +73,7 @@ function drawMenu3d() {
   drawButton(L.online, insideClaude ? 'Online battle ↗' : 'Online battle', '#9be06a', { sub: 'Real players, in 3D' });
   drawFrame(L.back, { stroke: '#666', width: 2 });
   textStyle(16, '#ccc', { bold: true, align: 'center', base: 'middle' });
-  ctx.fillText('Back', W / 2, L.back.y + L.back.h / 2);
+  ctx.fillText('Back', L.back.x + L.back.w / 2, L.back.y + L.back.h / 2);
 
   if (loading3d) {
     textStyle(16, '#c8e65a', { bold: true, align: 'center' });
