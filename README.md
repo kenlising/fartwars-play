@@ -35,7 +35,8 @@ https://kenlising.github.io/fartwars-play/
 - **Fair movement**: the host knows how fast each animal can really go (walking, Speed Boots,
   carrying the bean, dashing, flying off a jump pad), so a modified game can't speed up. A burst
   of late messages after a lag spike is fine, and a game that gets badly out of step is put back.
-  No jump pads (or tunnels) while carrying the bean.
+  No jump pads (or tunnels) while carrying the bean. On foot, nobody can walk through a wall or hide inside
+  one either (leaps, jump pads and tunnels still take you over or under).
 - **Away**: a player who goes quiet for a few seconds (switched tabs, connection stalled) is shown
   as 💤 away. They can't be hurt, shoot, hold the zone or keep the bean until they're back, so
   nobody farms free points off them. In a team match a bot stands in for them, and makes way when

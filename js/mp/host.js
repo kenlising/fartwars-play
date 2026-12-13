@@ -35,7 +35,7 @@ function createHost(out, opts = {}) {
     match: 0, phase: 'lobby', time: M.matchSeconds, endT: 0, lobbyT: null,
     nextId: 1, foodT: 0, gunT: 0, snapT: 0,
     storm: null, // the Fart Storm while a match is on (storm.js)
-    map: 0, obstacles: [], // the map and its obstacles (world/maps.js), with each barrel's and crate's health
+    map: 0, obstacles: [], cores: [], // the map and its obstacles (world/maps.js), with each barrel's and crate's health
     rules: { mode: MODES[(opts.rules || {}).mode] ? opts.rules.mode : 'royale', teams: TEAM_SIZES.includes((opts.rules || {}).teams) ? opts.rules.teams : 0 },
     powers: [], powerT: POWERUP_DROPS.every, // power-ups lying on the map
     events: [],
@@ -74,7 +74,7 @@ function createHost(out, opts = {}) {
     const s = spawnPoint(p);
     Object.assign(p, newLoadout(), {
       x: s.x, y: s.y, tx: s.x, ty: s.y, alive: true, cd: 0.3,
-      protect: M.spawnProtection, respawnT: 0, fx: newFx(), budget: 50, padT: 0, fastT: 0, air: false, // (budget: the speed check's, see input)
+      protect: M.spawnProtection, respawnT: 0, fx: newFx(), budget: 50, padT: 0, fastT: 0, flyT: 0, air: false, // (budget: the speed check's, see input)
       pw: { speed: 0, damage: 0, shield: 0, shieldT: 0 }, // power-ups (none after a respawn)
     });
     p.damagers.clear();
@@ -184,6 +184,17 @@ function createHost(out, opts = {}) {
         nx = p.x + dx / dd * p.budget; ny = p.y + dy / dd * p.budget;
         p.budget = 0;
       } else if (!viaTunnel) p.budget -= dd;
+      // walls: on foot, nobody goes through a solid obstacle or stands inside one (shots stop at
+      // walls, so someone inside one couldn't be hit). Leaps and pad flights sail over them.
+      // The check is against each obstacle's core (a little smaller), so sliding round a corner
+      // between two messages is fine; going through, and their game is put back where we have them.
+      if (!viaTunnel && !(p.fx.leap || p.padT > 0 || p.flyT > 0)) {
+        if (!obstacleAt(p.x, p.y, S.cores) && !lineClear(p.x, p.y, nx, ny, S.cores)) { nx = p.x; ny = p.y; p.spawnSeq++; }
+        const b = { x: nx, y: ny };
+        pushOut(b, PLAYER.radius, S.obstacles);
+        if (Math.hypot(b.x - nx, b.y - ny) > 6) p.spawnSeq++;
+        nx = inArenaX(b.x, WW); ny = inArenaY(b.y, WH);
+      }
       p.x = nx; p.y = ny;
     }
     p.lastIn = S.clock;
@@ -201,6 +212,7 @@ function createHost(out, opts = {}) {
   function moveRate(p) {
     const fx = p.fx || {};
     if (fx.dash || fx.leap || p.padT > 0) p.fastT = 0.4;
+    if (fx.leap || p.padT > 0) p.flyT = 0.4; // (over walls: late messages from the flight still count)
     if (p.fastT > 0) return M.maxMoveSpeed;
     if (fx.hib > 0) return 20; // (a napping Bear stays put)
     return PLAYER.speed * (p.pw.speed > 0 ? POWERUPS[0].mult : 1) * (objective.carrying(p) ? MODES.bean.carrySpeed : 1) * M.moveSlack;
@@ -317,7 +329,14 @@ function createHost(out, opts = {}) {
     }
   }
 
-  function setMap(i) { S.map = i; S.obstacles = mapObstacles(i, WW, WH); S.tunnels = mapTunnels(i, WW, WH); S.pads = mapPads(i, WW, WH); }
+  function setMap(i) {
+    S.map = i; S.obstacles = mapObstacles(i, WW, WH); S.tunnels = mapTunnels(i, WW, WH); S.pads = mapPads(i, WW, WH);
+    // the solid obstacles' cores, for the walls check in input (each one sees its obstacle's .down)
+    S.cores = S.obstacles.filter(o => !OBSTACLE_KINDS[o.kind].climb).map(o => {
+      const s = Math.min(8, (o.r || Math.min(o.w, o.h) / 2) - 2);
+      return Object.assign(Object.create(o), o.r ? { r: o.r - s } : { w: o.w - 2 * s, h: o.h - 2 * s });
+    });
+  }
   setMap(pickMapIndex()); // (the hosting player's choice, world/maps.js)
 
   // Shots move in small steps (SHOT_STEP units at most), so a fast one can't skip past an animal or
@@ -602,7 +621,7 @@ function createHost(out, opts = {}) {
       p.cd -= dt;
       p.protect -= dt;
       // the speed check's movement allowance fills up (see input), a short burst's worth at most
-      p.padT -= dt; p.fastT -= dt;
+      p.padT -= dt; p.fastT -= dt; p.flyT -= dt;
       const rate = moveRate(p);
       p.budget = Math.min(rate * 0.5 + 50, p.budget + rate * dt);
       // gone quiet (switched tabs, connection stalled): away. Nobody can hurt them (no free
