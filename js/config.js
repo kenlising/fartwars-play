@@ -45,7 +45,8 @@ const SOUND_FILES = {
   eat:     { file: 'sounds/nomnomnomnom.mp3', vol: 1.0, maxVoices: 1 },
   skunk:   { file: 'sounds/fart-11.mp3', vol: 1.0, maxVoices: 2 },
   // the first snore of sounds/snore.mp3 (the whole recording is 37 s, too big to download for a 2 s nap)
-  snore:   { file: 'sounds/snore-short.wav', vol: 1.0, maxVoices: 2 },
+  // lazy: the biggest file the game uses, so it's only downloaded when a Bear is around (sfx.need)
+  snore:   { file: 'sounds/snore-short.wav', vol: 1.0, maxVoices: 2, lazy: true },
 };
 
 // Animals players can choose to look like (drawn by js/animals.js).

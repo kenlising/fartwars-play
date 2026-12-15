@@ -50,9 +50,10 @@ function registerKill() {
 let hitStop = 0; // seconds the action freezes for (Classic)
 function addHitStop(seconds) { hitStop = Math.max(hitStop, seconds); }
 
-// Phone vibration: only on touch screens, only if the phone supports it, never while muted.
+// Phone vibration: only on touch screens, only if the phone supports it, never while muted
+// or with it turned off in Settings (screens/settings.js).
 function buzz(pattern) {
-  if (!touchMode || sfx.muted || !navigator.vibrate) return;
+  if (!touchMode || sfx.muted || !settings.buzz || !navigator.vibrate) return;
   try { navigator.vibrate(pattern); } catch (e) {}
 }
 

@@ -79,11 +79,11 @@ written once.
 | `js/shared/` | Shared building blocks, used by everything else (below) |
 | `js/core/` | Screen and scaling (`canvas.js`), keyboard, mouse and taps (`input.js`), thumbsticks and aim assist (`sticks.js`), the game loop (`loop.js`) |
 | `js/effects/` | Particles, shake, pop-up text and common moments like explosions (`effects.js`); damage numbers, deflating knockouts, kill streaks, hit-pause, phone buzz (`feel.js`) |
-| `js/audio/` | Fart sounds built from scratch (`fart-synth.js`) and playing everything, M mutes (`sounds.js`) |
+| `js/audio/` | Fart sounds built from scratch (`fart-synth.js`) and playing everything, M mutes; the volume, and the Bear's snore downloaded only when a Bear is around (`sounds.js`) |
 | `js/art/` | The 10 animals and facing their way (`animals.js`), the guns (`gun-art.js`) |
 | `js/world/` | What's in the arena in both modes: the maps, their cover and barrels (`maps.js`), floor, obstacles and draw order (`arena.js`), shots (`bullets.js`), gas clouds, food, pickups, carrots |
 | `js/skills/` | Animal skills: controls, timers and shared rules (`skills.js`), how they look (`skill-look.js`) |
-| `js/screens/` | The main menu (`menu.js`) and "Choose your animal" (`look.js`) |
+| `js/screens/` | The main menu (`menu.js`), "Choose your animal" (`look.js`) and Settings: sound, volume, screen shake, vibration, aim help (`settings.js`) |
 | `js/swarm/` | Bean Swarm: the foes, their flight paths and formation (`foes.js`), the game (`game.js`), animal skills reworked for it (`skills.js`), drawing and taps (`draw.js`) |
 | `js/classic/` | Classic mode: the game flow (`game.js`), you, guns, enemies, items, skills, HUD and drawing |
 | `js/mp/` | Multiplayer (below) |
@@ -178,8 +178,8 @@ and take about two minutes. Publishing always commits with your private GitHub
 
 ## Privacy and security
 
-- The game stores only the player's chosen name, animal, mute setting and best Classic score,
-  on their own device.
+- The game stores only the player's chosen name, animal, settings (sound, volume, shake,
+  vibration, aim help, map, 3D choices) and best Classic score, on their own device.
 - Multiplayer connects players' browsers directly, so the host can see each player's IP
   address and everyone can see the host's. The game warns about this in the multiplayer menu.
 - Data from other players is never trusted: it is checked and size-limited

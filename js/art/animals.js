@@ -225,4 +225,13 @@ let myAnimal = (() => {
 function setMyAnimal(i) {
   myAnimal = cleanAnimal(i);
   store.set(ANIMAL_KEY, ANIMALS[myAnimal].id);
+  needAnimalSounds(myAnimal);
 }
+
+// The Bear's snore is only downloaded once a Bear is around (audio/sounds.js): we picked one,
+// or one turned up in a match (mp/messages.js).
+function needAnimalSounds(i) {
+  const sk = ANIMALS[i] && ANIMALS[i].skill;
+  if (sk && sk.kind === 'hibernate') sfx.need('snore');
+}
+needAnimalSounds(myAnimal);

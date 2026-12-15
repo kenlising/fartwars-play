@@ -7,6 +7,7 @@ function draw() {
   if (state === 'menu3d') return drawMenu3d();                // the 3D menu (view3d/play3d.js)
   if (state === 'mp' || state === 'mpmenu') return mpDraw(); // multiplayer and 3D Brawl (mp/draw.js)
   if (state === 'look') return drawLook();                    // choosing an animal (screens/look.js)
+  if (state === 'settings') return drawSettings();            // sound, shake, vibration, aim help (screens/settings.js)
   if (state === 'swarm') return drawSwarm();                  // Bean Swarm (swarm/draw.js)
   if (showing3d()) { draw3d(classicScene()); return drawClassicHud(); } // Classic in 3D (view3d/play3d.js)
   drawWorld(CLASSIC_WORLD.w, CLASSIC_WORLD.h, cam.x, cam.y, {

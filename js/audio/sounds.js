@@ -2,11 +2,15 @@
 // Sound effects, played with the Web Audio API: the recordings listed in SOUND_FILES
 // (config.js), plus farts built by fart-synth.js for everything else.
 // Browsers only allow audio after the player clicks or presses a key, so the
-// audio engine switches on at the first click/keypress. Press M to mute.
+// audio engine switches on at the first click/keypress. Press M to mute; the volume is in Settings.
 
 const sfx = (() => {
   let actx = null, master = null, noiseBuf = null;
   let muted = store.get('fartwars-muted') === '1';
+  // volume (Settings, screens/settings.js): a quarter to full, kept on this device
+  const VOLUMES = [0.25, 0.5, 0.75, 1];
+  let volume = VOLUMES.includes(+store.get('fartwars-volume')) ? +store.get('fartwars-volume') : 1;
+  const BASE_GAIN = 0.6;
   const lastPlayed = {};
 
   // iPhones normally silence web audio when the ring/silent switch is on silent.
@@ -25,7 +29,7 @@ const sfx = (() => {
       // compressor keeps lots of overlapping sounds from distorting
       const comp = actx.createDynamicsCompressor();
       master = actx.createGain();
-      master.gain.value = 0.6;
+      master.gain.value = BASE_GAIN * volume;
       master.connect(comp);
       comp.connect(actx.destination);
       // 2 seconds of white noise, reused for every hissy/crunchy sound
@@ -46,6 +50,12 @@ const sfx = (() => {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && actx && actx.state !== 'running') wake();
   });
+
+  function nextVolume() {
+    volume = VOLUMES[(VOLUMES.indexOf(volume) + 1) % VOLUMES.length];
+    store.set('fartwars-volume', String(volume));
+    if (master) master.gain.value = BASE_GAIN * volume;
+  }
 
   function toggleMute() {
     muted = !muted;
@@ -72,6 +82,8 @@ const sfx = (() => {
   // files, so there we fall back to plain <audio> elements instead.
   // Downloading starts as soon as the page loads, so the files are ready sooner;
   // decoding waits until the audio engine exists (after the first tap).
+  // A file marked lazy (the Bear's snore) is only downloaded once something asks for it (need),
+  // when a Bear is around, so nobody downloads sounds they'll never hear.
   const samples = {};
   const fromDisk = location.protocol === 'file:';
   const urlFor = cfg => cfg.file.split('/').map(encodeURIComponent).join('/'); // escape odd characters
@@ -86,15 +98,17 @@ const sfx = (() => {
       });
   }
 
-  // Start downloading every file right away (each file only once, even if used twice).
+  // Start downloading every file that isn't lazy right away (each file only once, even if used twice).
   const downloads = {};
-  for (const cfg of Object.values(SOUND_FILES)) {
-    const url = urlFor(cfg);
+  function startDownload(url) {
     if (!downloads[url]) {
       downloads[url] = download(url);
       downloads[url].catch(() => {}); // handled later, avoid "unhandled rejection" noise
     }
+    return downloads[url];
   }
+  const wanted = new Set(Object.keys(SOUND_FILES).filter(k => !SOUND_FILES[k].lazy));
+  for (const k of wanted) startDownload(urlFor(SOUND_FILES[k]));
 
   // Older iPhones only support the callback form of decodeAudioData, so wrap it.
   function decode(data) {
@@ -104,11 +118,12 @@ const sfx = (() => {
     });
   }
 
-  function loadSamples() {
-    const decoded = {};
-    for (const [key, cfg] of Object.entries(SOUND_FILES)) {
-      const url = urlFor(cfg);
-      let job = decoded[url] || downloads[url].then(decode).then(buffer => ({ buffer }));
+  const decoded = {};
+  function loadSamples() { for (const key of wanted) loadSample(key); }
+  function loadSample(key) {
+    {
+      const cfg = SOUND_FILES[key], url = urlFor(cfg);
+      let job = decoded[url] || startDownload(url).then(decode).then(buffer => ({ buffer }));
       if (fromDisk) {
         // opened from disk: fetch is blocked, so use an <audio> element instead
         // (the time limit is a safety net in case decoding never finishes)
@@ -297,6 +312,15 @@ const sfx = (() => {
     get loaded() { return Object.fromEntries(Object.entries(samples).map(([k, s]) => [k, s.buffer ? 'buffer' : 'audio'])); },
     toggleMute,
     rumble,
+    get volume() { return volume; },
+    nextVolume,
+    // a lazy recording is wanted (a Bear is around): download it now, so it's ready for the nap
+    need(key) {
+      if (!SOUND_FILES[key] || wanted.has(key)) return;
+      wanted.add(key);
+      startDownload(urlFor(SOUND_FILES[key]));
+      if (actx) loadSample(key);
+    },
 
     shot(kind) {
       if (!ok('shot')) return;
@@ -321,7 +345,7 @@ const sfx = (() => {
         stampede: () => { tone({ type: 'sawtooth', from: 160, to: 110, dur: 0.5, vol: 0.12 }); bigFart(); }, // moo + Fart 29
         land: toot,                                                                          // Fart 3
         carrotHit: fartBlast,                                                                // Fart 5
-        hibernate: () => playSample('snore') || tone({ from: 300, to: 120, dur: 0.6, vol: 0.15 }), // the snore recording
+        hibernate: () => (sfx.need('snore'), playSample('snore')) || tone({ from: 300, to: 120, dur: 0.6, vol: 0.15 }), // the snore recording
         bamboo: () => playSample('eat') || fart({ dur: 0.3, pitch: 160, end: 220, wet: 0.1, sputter: 0.2, cutoff: 1500, vol: 0.3 }), // munching bamboo
         nine: () => [660, 880].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.12, vol: 0.12, delay: i * 0.1 })),
         saved: () => [880, 660, 990].forEach((f, i) => tone({ type: 'triangle', from: f, dur: 0.12, vol: 0.15, delay: i * 0.09 })),

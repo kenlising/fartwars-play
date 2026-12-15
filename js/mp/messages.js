@@ -72,6 +72,7 @@ function onSnapshot(s) {
   const seen = new Set();
   for (const p of s.pl) {
     seen.add(p.id);
+    needAnimalSounds(p.an); // (a Bear in the match: get its snore ready, art/animals.js)
     if (p.id === mp.myId) {
       const me = mp.me;
       if (p.sq !== me.sq) { // (re)spawned: jump to where the host put us

@@ -27,6 +27,7 @@ function menuTap(x, y) {
   else if (inside(x, y, L.multi)) openMultiplayer();
   else if (inside(x, y, L.map)) cycleMap();
   else if (inside(x, y, L.aim)) cycleAimHelp();
+  else if (inside(x, y, settingsRect())) openSettings(); // (screens/settings.js)
   else youTap(x, y, L, 'menu');
 }
 
@@ -44,12 +45,13 @@ function drawMenu() {
   drawYouButtons(L);
   drawMapButton(L.map);
   drawMapButton(L.aim, aimHelpLabel());
+  drawSettingsButton(); // top left (screens/settings.js)
   textStyle(12, '#777', { align: 'center', base: 'bottom' });
   ctx.fillText(AUTHOR, W / 2, H - 8); // the author credit (see LICENSE)
 
   const lines = [
-    ...(touchMode ? ['Left thumb: move · Right thumb: aim & fart', 'Tap a gun to switch · Tap 🔊 to mute']
-                  : ['WASD move · Mouse aim · Click/Space fart', '1-4 switch guns · M mute']),
+    ...(touchMode ? ['Left thumb: move · Right thumb: aim & fart', 'Tap a gun to switch · ⚙️ Settings for sound']
+                  : ['WASD move · Mouse aim · Click/Space fart', '1-4 switch guns · M mute · ⚙️ Settings']),
     ...(best.score > 0 ? [`🏆 Your best: wave ${best.wave} · score ${best.score}`] : []),
     'Every gun runs on gas. Eat food to fill your tank:',
     '🥫 beans (most gas) · 🥦 broccoli · 🍦 ice cream · 🥣 oats · 🥤 soda',

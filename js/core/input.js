@@ -23,6 +23,7 @@ function screenTap(x, y) {
     case 'mpmenu': mpMenuTap(x, y); return true;       // mp/screens.js
     case 'menu3d': menu3dTap(x, y); return true;       // view3d/play3d.js
     case 'look': lookTap(x, y); return true;           // screens/look.js
+    case 'settings': settingsTap(x, y); return true;   // screens/settings.js
     case 'dead': if (canStart()) state = view3dMode ? 'menu3d' : 'menu'; return true;
     case 'mp': return mpTap(x, y);                     // mp/screens.js
     case 'play': return classicTap(x, y);              // classic/hud.js

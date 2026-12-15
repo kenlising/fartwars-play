@@ -31,6 +31,7 @@ function addFloater(x, y, text, color = '#fff') {
 }
 
 function addShake(amount) {
+  if (!settings.shake) return; // (turned off in Settings, screens/settings.js)
   shake = Math.max(shake, amount);
 }
 
