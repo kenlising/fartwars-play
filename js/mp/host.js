@@ -576,8 +576,10 @@ function createHost(out, opts = {}) {
       t: 'snap', m: S.match, ph: S.phase, ck: Math.round(S.clock * 1000) / 1000, // (our clock: players send back which moment they see)
       tl: r1(Math.max(0, S.time)), et: r1(Math.max(0, S.endT)),
       lt: S.lobbyT === null ? -1 : r1(Math.max(0, S.lobbyT)),
-      // successor: who takes over if the host leaves (the longest-connected other player)
-      nx: [...S.players.keys()].find(id => id !== 'host') || '',
+      // successor: who takes over if the host leaves (the longest-connected other person who is here:
+      // never a bot, which lives only in our game, and someone away only if nobody else is)
+      nx: (() => { const ps = [...S.players.values()].filter(p => p.id !== 'host' && !p.bot);
+                   return (ps.find(p => !p.away) || ps[0] || {}).id || ''; })(),
       pl: [...S.players.values()].map(p => ({
         id: p.id, n: p.name, c: p.color, an: p.animal,
         x: r1(p.x), y: r1(p.y), a: Math.round(p.aim * 100) / 100,

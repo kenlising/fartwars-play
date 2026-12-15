@@ -6,22 +6,28 @@ let particles = [];
 let rings = [];
 let floaters = [];
 let shake = 0;
+// (each list is capped, oldest first, so a huge chain of explosions, or a host sending far too
+// many events, can't pile up thousands and freeze the game)
+const EFFECT_CAPS = { particles: 1500, rings: 60, floaters: 30 };
 
 function burst(x, y, color, n, spd = 200) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * TAU, s = Math.random() * spd;
     particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.3, color });
   }
+  capList(particles, EFFECT_CAPS.particles);
 }
 
 // An expanding shockwave ring (used by explosions).
 function addRing(x, y, maxR, color) {
   rings.push({ x, y, r: 0, maxR, life: 0.35, maxLife: 0.35, color });
+  capList(rings, EFFECT_CAPS.rings);
 }
 
 // Text that drifts up and fades, e.g. "+45 gas".
 function addFloater(x, y, text, color = '#fff') {
   floaters.push({ x, y, text, color, life: 1.1 });
+  capList(floaters, EFFECT_CAPS.floaters);
 }
 
 function addShake(amount) {

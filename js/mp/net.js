@@ -108,10 +108,19 @@ const net = (() => {
     role = 'host';
     where = w;
     peer.on('connection', conn => {
-      if (conns.size >= MULTIPLAYER.maxPlayers + 4) { conn.on('open', () => conn.close()); return; } // flood guard
+      const old = conns.get(conn.peer);
+      if (!old && conns.size >= MULTIPLAYER.maxPlayers + 4) { conn.on('open', () => conn.close()); return; } // flood guard
+      // One connection per player. A second one from the same player (a reconnect after a timeout)
+      // replaces the first, keeping their place: only the newest one's data counts, and only its
+      // closing means they left. (Otherwise extra connections could each send at the full rate,
+      // and the old one closing would drop a player who is still connected.)
       conns.set(conn.peer, conn);
-      conn.on('data', d => cb.clientData && cb.clientData(conn, d));
-      conn.on('close', () => { conns.delete(conn.peer); cb.clientLeft && cb.clientLeft(conn.peer); });
+      if (old) { conn._rate = old._rate; try { old.close(); } catch (e) {} } // (reconnecting doesn't reset the flood count)
+      const current = () => conns.get(conn.peer) === conn;
+      // a connection that never says hello within 10 seconds is closed, so idle ones can't fill the room
+      conn.on('open', () => setTimeout(() => { if (current() && !conn._hello) try { conn.close(); } catch (e) {} }, 10000));
+      conn.on('data', d => { if (current() && cb.clientData) cb.clientData(conn, d); });
+      conn.on('close', () => { if (!current()) return; conns.delete(conn.peer); cb.clientLeft && cb.clientLeft(conn.peer); });
       conn.on('error', () => {});
     });
     peer.on('disconnected', () => { if (peer && !peer.destroyed) peer.reconnect(); }); // stay findable

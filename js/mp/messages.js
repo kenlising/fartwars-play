@@ -21,7 +21,8 @@ function onClientData(conn, d) {
   if (!mp.host || !d || typeof d !== 'object' || !rateOk(conn)) return;
   const id = conn.peer;
   if (d.t === 'hello') {
-    if (mp.host.has(id)) return;
+    conn._hello = true; // (net.js closes connections that never say hello)
+    if (mp.host.has(id)) { net.sendTo(id, { t: 'welcome', id }); return; } // (reconnected: same player, same place)
     if (mp.host.count() >= MULTIPLAYER.maxPlayers) { net.sendTo(id, { t: 'full' }); net.kick(id); return; }
     mp.host.addPlayer(id, typeof d.name === 'string' ? d.name.slice(0, 64) : '', d.an, false, d.rk); // (host.js checks the fingerprint)
     net.sendTo(id, { t: 'welcome', id });
