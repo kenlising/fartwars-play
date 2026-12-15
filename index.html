@@ -10,10 +10,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- Security: only allow the game's own files (the multiplayer library is bundled) and the
      matchmaking service. Blocks injected scripts and sending data anywhere else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Fart Wars</title>
 <link rel="stylesheet" href="css/style.css">
+<!-- App mode: install to the home screen, full screen, plays offline (js/core/app.js, sw.js) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1b1d23">
+<meta name="apple-mobile-web-app-title" content="Fart Wars">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -46,6 +53,7 @@
 <script src="js/shared/hud.js"></script>
 <script src="js/screens/menu.js"></script>
 <script src="js/screens/look.js"></script>
+<script src="js/core/app.js"></script>
 <script src="js/screens/settings.js"></script>
 <script src="js/classic/player.js"></script>
 <script src="js/classic/weapons.js"></script>

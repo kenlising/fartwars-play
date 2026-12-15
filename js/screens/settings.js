@@ -1,6 +1,7 @@
 // Fart Wars © 2026 kenlising. All rights reserved. No copying or reuse without permission (see LICENSE).
 // The Settings screen, opened from the main menu: sound on or off, the volume, screen shake,
-// phone vibration and aim help. Each is kept on this device (shared/util.js store).
+// phone vibration and aim help, and installing the game as an app (core/app.js).
+// Each setting is kept on this device (shared/util.js store).
 // Screen shake is read by addShake (effects/effects.js), vibration by buzz (effects/feel.js).
 const settings = {
   shake: store.get('fartwars-shake') !== '0', // (on unless turned off: some people feel sick from it)
@@ -25,7 +26,7 @@ function closeSettings() { state = 'menu'; }
 
 function settingsLayout() {
   const w = Math.min(340, W - 40), h = 44, gap = 10, x = W / 2 - w / 2;
-  const rows = ['sound', 'volume', 'shake', 'buzz', 'aim'];
+  const rows = SETTING_ROWS;
   const total = 50 + rows.length * (h + gap) + 10 + 46;
   const y0 = Math.max(60, H / 2 - total / 2);
   const L = { titleY: y0, back: { x: W / 2 - 100, y: y0 + 50 + rows.length * (h + gap) + 10, w: 200, h: 46 } };
@@ -33,7 +34,15 @@ function settingsLayout() {
   return L;
 }
 
+const SETTING_ROWS = ['sound', 'volume', 'shake', 'buzz', 'aim', 'install'];
 const onOff = v => (v ? 'On' : 'Off');
+// what the Install button says for a few seconds after a tap (how to install in this browser)
+let installTip = null;
+const INSTALL_TIPS = {
+  ios: 'Tap Share ⬆️ then "Add to Home Screen"',
+  menu: 'Use your browser menu: "Install" or "Add to Home Screen"',
+  no: 'Open kenlising.github.io/fartwars-play to install',
+};
 function settingsLabels() {
   return {
     sound: `${sfx.muted ? '🔇' : '🔊'} Sound: ${onOff(!sfx.muted)}`,
@@ -41,6 +50,8 @@ function settingsLabels() {
     shake: `💥 Screen shake: ${onOff(settings.shake)}`,
     buzz: canBuzz() ? `📳 Vibration: ${onOff(settings.buzz)}` : '📳 Vibration: not on this device',
     aim: aimHelpLabel(), // (core/sticks.js)
+    install: installTip && performance.now() < installTip.until ? installTip.text
+      : app.how === 'done' ? '📲 Playing as an app ✓' : '📲 Install as an app',
   };
 }
 
@@ -51,7 +62,7 @@ function drawSettings() {
   ctx.translate((Math.random() - 0.5) * shake * 0.5, (Math.random() - 0.5) * shake * 0.5); // (a taste of screen shake when it's turned on)
   textStyle(30, '#fff', { bold: true, align: 'center', base: 'top' });
   ctx.fillText('Settings', W / 2, L.titleY, W - 20);
-  for (const k of ['sound', 'volume', 'shake', 'buzz', 'aim']) drawMapButton(L[k], labels[k]); // (screens/menu.js)
+  for (const k of SETTING_ROWS) drawMapButton(L[k], labels[k]); // (screens/menu.js)
   drawButton(L.back, 'Done', '#d4dc5a', { size: 18 });
   ctx.restore();
 }
@@ -69,6 +80,11 @@ function settingsTap(x, y) {
     store.set('fartwars-buzz', settings.buzz ? '1' : '0');
     buzz(60);
   } else if (inside(x, y, L.aim)) cycleAimHelp();
+  else if (inside(x, y, L.install)) {
+    const how = app.how;
+    if (how === 'prompt') app.install(); // (the browser asks: Install Fart Wars?)
+    else if (INSTALL_TIPS[how]) installTip = { text: INSTALL_TIPS[how], until: performance.now() + 5000 };
+  }
   else if (inside(x, y, L.back)) closeSettings();
 }
 

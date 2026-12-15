@@ -77,7 +77,7 @@ written once.
 |---|---|
 | `js/config.js` | **All the numbers to tweak**: guns, foods, animals, enemies, waves, sounds, multiplayer rules |
 | `js/shared/` | Shared building blocks, used by everything else (below) |
-| `js/core/` | Screen and scaling (`canvas.js`), keyboard, mouse and taps (`input.js`), thumbsticks and aim assist (`sticks.js`), the game loop (`loop.js`) |
+| `js/core/` | App mode: installing and playing offline (`app.js`, with `manifest.webmanifest`, `sw.js` and `icons/` at the top), screen and scaling (`canvas.js`), keyboard, mouse and taps (`input.js`), thumbsticks and aim assist (`sticks.js`), the game loop (`loop.js`) |
 | `js/effects/` | Particles, shake, pop-up text and common moments like explosions (`effects.js`); damage numbers, deflating knockouts, kill streaks, hit-pause, phone buzz (`feel.js`) |
 | `js/audio/` | Fart sounds built from scratch (`fart-synth.js`) and playing everything, M mutes; the volume, and the Bear's snore downloaded only when a Bear is around (`sounds.js`) |
 | `js/art/` | The 10 animals and facing their way (`animals.js`), the guns (`gun-art.js`) |
@@ -178,6 +178,8 @@ and take about two minutes. Publishing always commits with your private GitHub
 
 ## Privacy and security
 
+- App mode (`sw.js`) keeps a copy of the game's own files on the device for offline play; it
+  never stores anything from other websites, and online it always uses the latest files.
 - The game stores only the player's chosen name, animal, settings (sound, volume, shake,
   vibration, aim help, map, 3D choices) and best Classic score, on their own device.
 - Multiplayer connects players' browsers directly, so the host can see each player's IP
