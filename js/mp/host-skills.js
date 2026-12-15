@@ -78,11 +78,19 @@ function createHostSkills(h) {
         const dash = fx.dash;
         dash.t -= dt;
         if (dash.kind === 'roll') { // Pig: fart trail
+          // every puff due since the last tick (a slow or busy host's longer ticks leave the same trail,
+          // not just one puff a tick), spread along the way they rolled
           if ((dash.puffT -= dt) <= 0) {
-            dash.puffT = sk.every;
-            const c = sk.cloud;
-            emit({ k: 'fan', ...cloudEvent(h.addClouds([{ x: p.x, y: p.y, r: c.radius }], c, p.id), c) });
+            const c = sk.cloud, from = dash.at || p, puffs = [];
+            for (let n = 0; dash.puffT <= Math.min(0, dash.t) && n < 4; n++) { // (none after the roll ended, part way through this step)
+              const k = dt > 0 ? Math.max(0, Math.min(1, 1 + dash.puffT / dt)) : 1;
+              puffs.push({ x: from.x + (p.x - from.x) * k, y: from.y + (p.y - from.y) * k, r: c.radius });
+              dash.puffT += sk.every;
+            }
+            if (dash.puffT <= 0) dash.puffT = sk.every;
+            emit({ k: 'fan', ...cloudEvent(h.addClouds(puffs, c, p.id), c) });
           }
+          dash.at = { x: p.x, y: p.y };
         } else stampedeHits(p, dash, sk);
         if (dash.t <= 0) fx.dash = null;
       }

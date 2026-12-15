@@ -57,9 +57,18 @@ function startDash(sk, aim) {
 // Moves `body` along the dash. dropPuff(x, y) is called every `sk.every` seconds (if given).
 function dashStep(dash, body, sk, dt, ww, wh, dropPuff) {
   dash.t -= dt;
+  const x0 = body.x, y0 = body.y;
   moveBy(body, dash.dx * sk.speed * dt, dash.dy * sk.speed * dt, ww, wh);
   dash.puffT -= dt;
-  if (dropPuff && sk.every && dash.puffT <= 0) { dash.puffT = sk.every; dropPuff(body.x, body.y); }
+  if (!dropPuff || !sk.every) return;
+  // every puff due in this step, each where it was due along the way moved, so a slow device's
+  // longer steps leave the same trail as a fast one's (not just one puff a frame)
+  for (let n = 0; dash.puffT <= Math.min(0, dash.t) && n < 4; n++) { // (none after the roll ended, part way through this step)
+    const k = dt > 0 ? Math.max(0, Math.min(1, 1 + dash.puffT / dt)) : 1;
+    dropPuff(x0 + (body.x - x0) * k, y0 + (body.y - y0) * k);
+    dash.puffT += sk.every;
+  }
+  if (dash.puffT <= 0) dash.puffT = sk.every;
 }
 
 // Where a jump or throw from (x, y) towards (tx, ty) lands: no further than `range`, inside the arena.
